@@ -2,6 +2,7 @@
   "repo": "OWNER/REPO",
   "defaultBranch": "main",
   "mergeStrategy": "squash",
+  "linearProject": null,
   "projectOwner": "OWNER",
   "projectNumber": null,
   "teammates": [

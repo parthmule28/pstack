@@ -1,62 +1,48 @@
 ---
 name: team-workflow
-description: Coordinate multi-developer work on a shared repository using GitHub Issues, Project v2 boards, and Pull Requests via gh. Use for initializing team workflows, picking up board tasks without colliding with teammates, shipping board-linked PRs, reviewing teammate PRs, or syncing with main.
+description: Use when developers share a GitHub repository and need to see who is working on what, pick up or ship an issue, review a teammate's PR, or check for overlapping work.
 ---
 
 # Team workflow
 
-Use this skill when two or more developers (each running their own AI coding agent harness) collaborate on a shared GitHub repository using issues, a Project board, and PRs.
+Linear holds task ownership and status. Use `git` and `gh` for branches, diffs, checks, and PRs.
 
-Check `.pstack/team.json` at the repo root first if present. All remote operations use `gh` and `git`.
+Read `.pstack/team.json` if present. Use its `repo`, `defaultBranch` (default `main`), `teammates`, and `mergeStrategy` (default `squash`). Scope Linear reads to the project named in the request or `linearProject` in the config. An explicit Linear issue ID is enough for an issue-specific request. Use the [GitHub-only path](#github-only-projects) when requested. With no Linear scope requested or configured, also use it if `projectNumber` is set or the config has GitHub board settings and predates the `linearProject` field. If the tracker or project scope is still unclear, confirm it before reading a queue.
 
-## Subcommands / Modes
+### `init` — Set up the shared workflow
 
-Match the user's request to one of these five modes:
+1. Scaffold missing files with `pstack init-project . --repo <owner/repo> --teammate <github-login>`. Record the Linear project name or ID in `.pstack/team.json` as `linearProject`.
+2. Connect [Linear MCP](https://linear.app/docs/mcp) in each developer's harness. Confirm the project is accessible with `list_issues`.
+3. Use Linear's existing team statuses. Map the team's equivalents of `Todo`, `In Progress`, `In Review`, and `Done` with `list_issue_statuses` when needed. GitHub PR linking and status automation are optional.
 
-### 1. `init` — Initialize collaborative project setup
+### `status` / `sync` — Read active work and look for overlap
 
-1. Ensure the repo has `.pstack/team.json`, `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/task.yml`, and a team workflow section in `AGENTS.md`. If missing, scaffold them from pstack's `templates/project/` (or run `pstack init-project .` if `pstack` CLI is available).
-2. Create standard workflow labels idempotently via `gh label create <name> --color <hex> --force`:
-   - `status:ready` (`0e8a16`)
-   - `status:in-progress` (`fbca04`)
-   - `status:in-review` (`1d76db`)
-   - `priority:high` (`d93f0b`)
-   - `type:feature` (`a2eeef`)
-   - `type:bug` (`d73a4a`)
-   - `type:chore` (`cfd3d7`)
-3. Check whether `gh auth status` includes the `project` token scope:
-   - **If `project` scope is present**: offer to create or link a GitHub Project v2 board (`gh project create --owner <owner> --title "<repo> Board"`) and record `projectNumber` and `projectOwner` in `.pstack/team.json`.
-   - **If `project` scope is missing**: do NOT fail or hang. Print the exact one-time command for the user to run in their terminal:
-     `gh auth refresh -s project`
-     Continue with Issues + `status:*` labels so the team can start immediately, and link the Project board once they refresh auth (or create it in the GitHub UI and save `projectNumber` in `.pstack/team.json`).
+1. Use Linear MCP `list_issues` for the selected project with `state: "started"`. Follow the cursor until all pages are read. Summarize issue ID, title, status, and assignee. Read descriptions or comments for potentially overlapping work with `get_issue` or `list_comments`.
+2. Read open PRs with `gh pr list --state open --json number,title,author,headRefName,files`. Match by issue ID or link. Compare likely files and shared interfaces with the intended change, including active Linear work with no PR. Flag unknown scope as unconfirmed.
+3. When asked to suggest the next task, query the same project with `state: "unstarted"` and read all pages. Suggest ready, unblocked work assigned to the requester or unassigned. If none is ready, say so; use a separate `state: "backlog"` query if listing backlog options.
+4. For `sync`, also run `git fetch origin`, `git log --oneline HEAD..origin/<defaultBranch>`, and `git diff --name-only origin/<defaultBranch>...HEAD`. Report any overlap with a teammate and agree who goes first or how to split it.
 
-### 2. `pickup` — Claim the next task without collisions
+These modes are read-only. If a tool is unavailable or denied, report the missing information and use the actual Linear project or GitHub PR list manually. An unavailable or partial result does not establish that work is clear to start.
 
-1. Run `git fetch origin`.
-2. Inspect teammate PRs currently in flight so you do not touch the same files:
-   `gh pr list --state open --json number,title,author,headRefName,files`
-3. List unassigned open issues (`gh issue list --state open --json number,title,assignees,labels`), prioritizing `status:ready` and `priority:high`. If a GitHub Project board is configured and `project` scope is available, also check `gh project item-list <projectNumber> --owner <projectOwner>`.
-4. Present the top 1–3 candidates and flag any overlap with open PR files.
-5. Once chosen, claim the issue (`gh issue edit <n> --add-assignee @me --remove-label status:ready --add-label status:in-progress`), create branch `<type>/<n>-<slug>` from `origin/main`, and proceed with `poteto-mode` (`feature`, `bug-fix`, or `refactoring`).
+### `pickup` — Confirm one owner before branching
 
-### 3. `ship` — Open a board-linked PR
+1. Run the `status` checks first. If choosing the next issue, use the same ready-issue query and agree on the choice before claiming.
+2. Read the selected issue with `get_issue` and `includeRelations: true`. Confirm the goal, how to verify it, and whether there is a blocker or a teammate owns overlapping work. If both developers may pick up the same issue, agree who owns it before either claims it. Re-read the assignee and status just before claiming; wait for agreement before taking over a teammate's issue.
+3. For an authorized claim, use `save_issue` to set only the assignee and team-specific `In Progress` state. Use `me` only if the authenticated Linear user is the requester. Confirm the resulting owner and status before branching; if MCP is read-only, have the owner claim it in Linear first.
+4. Fetch `origin` and branch from `origin/<defaultBranch>` as `<type>/<ISSUE-ID>-<slug>`. Keep one active implementation task per person as a starting point. Use the matching implementation playbook and keep the change focused on the issue.
 
-1. Confirm `git status` is clean, branch is rebased/up-to-date with `origin/main` if needed, and tests/verification pass after the final edit.
-2. Push branch: `git push -u origin HEAD`.
-3. Create PR with `gh pr create`:
-   - Title: concise imperative summary referencing `#<issue>` if helpful.
-   - Body: include `Closes #<issue>`, `## Why`, `## What changed`, `## Proof` (exact commands + output), and `## Reviewer notes` (explicitly noting shared interfaces or config changes).
-4. Add teammate as reviewer from `.pstack/team.json` (`gh pr edit --add-reviewer <teammate>`), update issue labels (`status:in-progress` -> `status:in-review`), and report the PR URL.
+### `ship` — Send a small PR for review
 
-### 4. `review` — Review a teammate's PR
+1. Verify the final edits, check `git status`, and sync with the default branch if needed. Push with `git push -u origin HEAD`.
+2. Open or update the PR with `gh`, using the issue ID and full Linear link, `## Why`, `## What changed`, `## Proof` (commands and observed results), and `## Reviewer notes` (shared files or interfaces). Use `Closes <Linear issue URL>` when the PR completes the issue and `Refs <Linear issue URL>` when it contributes only part of the work.
+3. Request the other developer as reviewer. For a PR ready for review, verify the issue reached `In Review`; if the integration does not do this, update it in Linear as part of the ship request. If needed, add the PR URL to the issue so both are easy to find. Report the PR URL.
 
-1. List open PRs (`gh pr list --state open`).
-2. Inspect the target PR (`gh pr view <n>`, `gh pr diff <n>`, `gh pr checks <n>`).
-3. Check out the PR locally (`gh pr checkout <n>`) or run its verification commands directly and observe real test output.
-4. Post a concise, concrete review (`gh pr review <n> --comment` / `--approve` / `--request-changes`). Switch back to your previous branch afterward.
+### `review` / `merge` — Require the other developer and green CI
 
-### 5. `sync` — Check overlap and recent main changes
+1. Read the linked issue and inspect the PR with `gh pr view`, `gh pr diff`, and `gh pr checks`. Check the issue's acceptance criteria, the diff, and the proof. Run the relevant verification when needed. Use `gh pr review` when asked to submit the review.
+2. Merge only when requested, blocking feedback is resolved, and one teammate's approval and passing CI checks apply to the same PR head SHA. Use the configured strategy (default `gh pr merge <n> --squash --delete-branch --match-head-commit <sha>`). If the head changed, verify the new commit before merging.
+3. For a merged PR that completes the issue, re-read it in Linear and confirm `Done`. If automation did not move it, update it as part of the merge request. Leave partial work open. Return to the default branch and pull with `--ff-only` when safe.
 
-1. Run `git fetch origin`.
-2. Show commits on `origin/main` since `HEAD` (`git log --oneline HEAD..origin/main`).
-3. Compare files modified on the current branch (`git diff --name-only origin/main...HEAD`) against files touched by open teammate PRs (`gh pr list --state open --json number,title,author,files`). Warn loudly on any file overlap so the pair can coordinate early.
+### GitHub-only projects
+
+Keep the same branch, proof, review, and CI checks. Use `gh issue list` for ownership. For pickup, prefer unassigned `status:ready` issues and confirm nobody else owns the issue before using `gh issue edit <n> --add-assignee @me --remove-label status:ready --add-label status:in-progress`. Use `Closes #<n>` in the PR, move from `status:in-progress` to `status:in-review` when requesting review, and confirm the issue closed after merge. If a GitHub Project is configured and authorized, also check `gh project item-list <projectNumber> --owner <projectOwner>` and confirm the card's status. For setup, scaffold missing files and create any missing `status:ready`, `status:in-progress`, and `status:in-review` labels in GitHub. The optional Project board needs `gh auth refresh -s project` if the `project` scope is missing.
