@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Interrogate
 
-In Codex, OpenCode, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
+In Codex, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
 
 Adversaries try to break a change or a design. A finding survives only when a run proves it. Report the findings. Do not apply fixes.
 

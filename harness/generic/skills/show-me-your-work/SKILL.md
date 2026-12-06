@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Show me your work
 
-In Codex, OpenCode, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
+In Codex, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
 
 Keep one canonical log.
 

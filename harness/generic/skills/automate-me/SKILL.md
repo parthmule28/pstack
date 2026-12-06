@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Automate me
 
-In Codex, OpenCode, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
+In Codex, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
 
 A guided flow for turning the user's working conventions into a skill agents will follow. The output is one `-mode` skill tailored to them (e.g. `jay-mode`, `priya-mode`).
 

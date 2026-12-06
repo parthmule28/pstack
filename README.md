@@ -23,7 +23,7 @@ Or target a specific harness:
 ```bash
 ./bin/pstack install --harness antigravity --scope user
 ./bin/pstack install --harness claude-code --scope user
-./bin/pstack install --harness opencode --scope user
+./bin/pstack install --harness opencode --scope user     # skills, custom subagents, slash commands, AGENTS.md
 ./bin/pstack install --harness codex --scope user
 ./bin/pstack install --harness gemini --scope user
 ```
@@ -81,7 +81,7 @@ Then use `/poteto-mode` with the **Team board PR** playbook ([skills/poteto-mode
 
 - `skills/` — 61 modular pstack skills (including `poteto-mode`, `setup-pstack`, `team-workflow`, `arena`, `interrogate`, `swarm`, `tdd`, `unslop`, `no-comments`, and `principle-*`)
 - `agents/` — `poteto-agent` and `comment-sicko` delegate definitions
-- `docs/harness/` — Translation adapters for [Antigravity](./docs/harness/antigravity.md), [Claude Code](./docs/harness/claude-code.md), and [Generic / Codex / OpenCode / Gemini CLI](./docs/harness/generic.md)
+- `docs/harness/` — Translation adapters for [Antigravity](./docs/harness/antigravity.md), [Claude Code](./docs/harness/claude-code.md), [OpenCode](./docs/harness/opencode.md), and [Generic / Codex / Gemini CLI](./docs/harness/generic.md)
 - `scripts/build_harnesses.py` — Zero-dependency Python builder & validator for `harness/`
 - `bin/pstack` — Zero-dependency symlink-based harness installer, team updater, and project scaffolder
 - `templates/project/` — Multi-dev `AGENTS.md`, `.pstack/team.json`, PR template, and issue form

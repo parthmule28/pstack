@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Figure it out
 
-In Codex, OpenCode, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
+In Codex, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.
 
 When the task matches no playbook, design one. The deliverable before any code is the workflow itself: a sequence of phases that scales rigor to the task, runs the scientific method, and leaves a decision trail a human can audit after stepping away.
 

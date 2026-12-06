@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -218,6 +219,59 @@ def unmerge_plugins_json(json_path: Path, entry_path: Path, dry_run: bool = Fals
     return True
 
 
+PSTACK_BLOCK_START = "<!-- pstack:start -->"
+PSTACK_BLOCK_END = "<!-- pstack:end -->"
+PSTACK_BLOCK_RE = re.compile(
+    rf"\n?{re.escape(PSTACK_BLOCK_START)}[\s\S]*?{re.escape(PSTACK_BLOCK_END)}\n?",
+    re.MULTILINE,
+)
+
+
+def merge_marked_block(md_path: Path, block_body: str, dry_run: bool = False) -> str:
+    """Insert or update the pstack-marked block in a markdown file without clobbering user text."""
+    wrapped = f"{PSTACK_BLOCK_START}\n{block_body.strip()}\n{PSTACK_BLOCK_END}\n"
+    if md_path.is_file():
+        existing = md_path.read_text(encoding="utf-8")
+        if PSTACK_BLOCK_RE.search(existing):
+            updated = PSTACK_BLOCK_RE.sub(lambda _m: "\n" + wrapped if existing.startswith(PSTACK_BLOCK_START) is False else wrapped, existing, count=1)
+            # Normalize leading newline if block was at top vs appended
+            if existing.lstrip().startswith(PSTACK_BLOCK_START):
+                updated = PSTACK_BLOCK_RE.sub(lambda _m: wrapped, existing, count=1)
+            if updated == existing:
+                return "unchanged"
+            status = "updated"
+        else:
+            sep = "\n\n" if existing and not existing.endswith("\n\n") else ("\n" if existing and not existing.endswith("\n") else "")
+            if existing and existing.endswith("\n") and not existing.endswith("\n\n"):
+                sep = "\n"
+            updated = f"{existing}{sep}{wrapped}"
+            status = "merged"
+    else:
+        updated = wrapped
+        status = "created"
+
+    if not dry_run:
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text(updated, encoding="utf-8")
+    return status
+
+
+def remove_marked_block(md_path: Path, dry_run: bool = False) -> bool:
+    """Remove only the pstack-marked block from md_path; delete file only if empty."""
+    if not md_path.is_file():
+        return False
+    existing = md_path.read_text(encoding="utf-8")
+    if not PSTACK_BLOCK_RE.search(existing):
+        return False
+    cleaned = PSTACK_BLOCK_RE.sub("", existing).strip()
+    if not dry_run:
+        if cleaned:
+            md_path.write_text(cleaned + "\n", encoding="utf-8")
+        else:
+            md_path.unlink()
+    return True
+
+
 def sync_symlink_group(
     src_items: list[tuple[str, Path]],
     dest_dir: Path,
@@ -366,7 +420,69 @@ def install_one(
         )
         return
 
-    # Generic / Codex / OpenCode / Gemini CLI
+    if harness == "opencode":
+        tree = HARNESS_DIR / "opencode"
+        base_dest = home / ".config" / "opencode" if scope == "user" else project_path / ".opencode"
+        root_link = share_dir() / "opencode" if scope == "user" else None
+        if root_link is not None:
+            ensure_symlink(tree, root_link, force=force, dry_run=dry_run)
+
+        skill_items = [(d.name, d) for d in sorted((tree / "skills").iterdir()) if d.is_dir()]
+        agent_items = [(f.name, f) for f in sorted((tree / "agents").glob("*.md"))]
+        command_items = [(f.name, f) for f in sorted((tree / "commands").glob("*.md"))]
+
+        prev_skills = existing.get("skills", [])
+        prev_agents = existing.get("agents", [])
+        prev_commands = existing.get("commands", [])
+        kept_skills, s_counts = sync_symlink_group(
+            skill_items, base_dest / "skills", prev_skills, tree, force, dry_run
+        )
+        kept_agents, a_counts = sync_symlink_group(
+            agent_items, base_dest / "agents", prev_agents, tree, force, dry_run
+        )
+        kept_commands, c_counts = sync_symlink_group(
+            command_items, base_dest / "commands", prev_commands, tree, force, dry_run
+        )
+
+        agents_md_path = base_dest / "AGENTS.md" if scope == "user" else None
+        md_status = "n/a"
+        if agents_md_path is not None:
+            bootstrap = (tree / "AGENTS.md").read_text(encoding="utf-8")
+            md_status = merge_marked_block(agents_md_path, bootstrap, dry_run=dry_run)
+
+        old_root_link = existing.get("root_link")
+        record = {
+            "harness": harness,
+            "scope": scope,
+            "project": proj_str,
+            "mode": "symlinks",
+            "skills_dir": str(base_dest / "skills"),
+            "agents_dir": str(base_dest / "agents"),
+            "commands_dir": str(base_dest / "commands"),
+            "agents_md": str(agents_md_path) if agents_md_path else None,
+            "root_link": str(root_link) if root_link else None,
+            "skills": kept_skills,
+            "agents": kept_agents,
+            "commands": kept_commands,
+        }
+        if not dry_run:
+            upsert_target(state, record)
+            if (
+                old_root_link
+                and old_root_link != record["root_link"]
+                and not any(item.get("root_link") == old_root_link for item in state["targets"])
+            ):
+                remove_managed_symlink(Path(old_root_link), HARNESS_DIR, dry_run=False)
+        print(
+            f"{'[dry-run] ' if dry_run else ''}opencode ({scope}): "
+            f"skills={len(kept_skills)} (+{s_counts['linked']}/~{s_counts['updated']}/-{s_counts['pruned']}), "
+            f"agents={len(kept_agents)} (+{a_counts['linked']}/~{a_counts['updated']}), "
+            f"commands={len(kept_commands)} (+{c_counts['linked']}/~{c_counts['updated']}), "
+            f"AGENTS.md={md_status}"
+        )
+        return
+
+    # Generic / Codex / Gemini CLI
     tree = HARNESS_DIR / "generic"
     root_link = share_dir() / "generic" if scope == "user" else None
     if root_link is not None:
@@ -374,8 +490,6 @@ def install_one(
 
     if scope == "project":
         skills_dest = project_path / ".agents" / "skills"
-    elif harness == "opencode":
-        skills_dest = home / ".config" / "opencode" / "skills"
     elif harness == "codex":
         skills_dest = home / ".codex" / "skills"
     elif harness == "gemini":
@@ -429,6 +543,13 @@ def uninstall_one(record: dict[str, Any], state: dict[str, Any], dry_run: bool) 
             for name in record.get("agents", []):
                 if remove_managed_symlink(adir / name, HARNESS_DIR, dry_run=dry_run):
                     removed_count += 1
+        if record.get("commands_dir"):
+            cdir = Path(record["commands_dir"])
+            for name in record.get("commands", []):
+                if remove_managed_symlink(cdir / name, HARNESS_DIR, dry_run=dry_run):
+                    removed_count += 1
+        if record.get("agents_md"):
+            remove_marked_block(Path(record["agents_md"]), dry_run=dry_run)
         print(f"{'[dry-run] ' if dry_run else ''}uninstalled {harness} ({scope}): removed {removed_count} links")
 
     if not dry_run:
@@ -545,13 +666,18 @@ def cmd_status(_args: argparse.Namespace) -> int:
             elif item.get("mode") == "plugin_symlink":
                 print(f"  - {item['harness']} [{scope}] -> {item['plugin_link']}")
             else:
-                print(f"  - {item['harness']} [{scope}] -> {item['skills_dir']} ({len(item.get('skills', []))} skills)")
+                parts = [f"{len(item.get('skills', []))} skills"]
+                if item.get("agents"):
+                    parts.append(f"{len(item['agents'])} agents")
+                if item.get("commands"):
+                    parts.append(f"{len(item['commands'])} commands")
+                print(f"  - {item['harness']} [{scope}] -> {item['skills_dir']} ({', '.join(parts)})")
 
     home = Path.home()
     model_paths = [
         ("Antigravity", home / ".gemini" / "config" / "pstack-models.md"),
         ("Claude Code", home / ".claude" / "rules" / "pstack-models.md"),
-        ("Generic", config_dir() / "models.md"),
+        ("OpenCode / Generic", config_dir() / "models.md"),
     ]
     print("Models:")
     for label, path in model_paths:

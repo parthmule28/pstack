@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import posixpath
 import re
@@ -63,6 +64,7 @@ ROUTE_KEY = "Run another pstack skill"
 ADAPTERS = {
     "antigravity": "docs/harness/antigravity.md",
     "claude-code": "docs/harness/claude-code.md",
+    "opencode": "docs/harness/opencode.md",
     "generic": "docs/harness/generic.md",
 }
 
@@ -74,9 +76,18 @@ When a request uses `/poteto-mode`, `/setup-pstack`, `/team-workflow`, or any ps
 3. Keep tool usage grounded in Antigravity primitives (`invoke_subagent`, `ask_question`, `update_steps`, `read_file`, `run_command`).
 """
 
+OPENCODE_BOOTSTRAP = """# pstack (OpenCode)
+
+When a request uses `/poteto-mode`, `/setup-pstack`, `/team-workflow`, or any pstack skill or slash command:
+1. Read `~/.local/share/pstack/opencode/docs/harness/opencode.md` once per session to map Cursor tool, subagent, model, and path names to OpenCode (`subagent`, `question`, `skill`, `shell`, `read`, `write`, `edit`, `patch`, `grep`, `glob`).
+2. Check `~/.config/pstack/models.md` (or `.pstack/models.md` in the workspace) for per-role model overrides; default to `inherit-parent` (session model) when absent.
+3. Custom subagents `poteto-agent` and `comment-sicko` are available via the `subagent` tool (`agent: "poteto-agent"` / `agent: "comment-sicko"`).
+4. For multi-developer collaboration via GitHub Issues, Project boards, and PRs, follow `team-workflow` (`~/.local/share/pstack/opencode/docs/TEAM_WORKFLOW.md`).
+"""
+
 GENERIC_BOOTSTRAP = """# pstack (Portable Agent Harness)
 
-This folder provides the portable pstack skill suite for Codex CLI, OpenCode, Gemini CLI, and Agent Skills harnesses:
+This folder provides the portable pstack skill suite for Codex CLI, Gemini CLI, and Agent Skills harnesses:
 1. Read `docs/harness/generic.md` (or `~/.local/share/pstack/generic/docs/harness/generic.md`) once per session before running pstack skills.
 2. Check `~/.config/pstack/models.md` (or `.pstack/models.md`) for per-role model overrides; default to `inherit-parent` (session model) when absent.
 3. For multi-developer collaboration via GitHub Issues, Project boards, and PRs, follow `docs/TEAM_WORKFLOW.md` and `skills/team-workflow/SKILL.md`.
@@ -89,7 +100,8 @@ This directory is generated from `skills/`, `agents/`, `docs/guide/`, `docs/harn
 Targets:
 - `antigravity/pstack/` — Antigravity plugin bundle (register `harness/antigravity` in `plugins.json`).
 - `claude-code/` — Claude Code plugin bundle (skills, agents, adapter).
-- `generic/` — Portable bundle for Codex CLI, OpenCode, Gemini CLI, and `AGENTS.md` harnesses.
+- `opencode/` — OpenCode v2 bundle (skills, custom subagents, slash commands, adapter, `AGENTS.md`).
+- `generic/` — Portable bundle for Codex CLI, Gemini CLI, and `AGENTS.md` harnesses.
 
 After editing source files, rebuild and verify:
 ```bash
@@ -240,6 +252,52 @@ def build_base_files(adapter_rel: str) -> dict[str, FileEntry]:
     return files
 
 
+def extract_frontmatter(text: str) -> tuple[dict[str, str], str]:
+    """Parse simple YAML frontmatter key/value pairs (including multiline scalars) and body."""
+    match = re.match(r"^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$", text)
+    if not match:
+        return {}, text
+    fm_str, body = match.group(1), match.group(2)
+    fm: dict[str, str] = {}
+    last_key: str | None = None
+    for raw_line in fm_str.splitlines():
+        line = raw_line.rstrip("\r")
+        if ":" in line and not line[0].isspace():
+            key, value = line.split(":", 1)
+            key = key.strip()
+            value = value.strip()
+            fm[key] = "" if re.match(r"^(?:>[+-]?|\|[+-]?)$", value) else value
+            last_key = key
+        elif last_key is not None and line.strip():
+            fm[last_key] = f"{fm[last_key]} {line.strip()}".strip()
+    for key, val in fm.items():
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in {"'", '"'}:
+            fm[key] = val[1:-1]
+    return fm, body
+
+
+def render_opencode_agent(raw_md: str) -> str:
+    """Emit OpenCode-compatible subagent markdown (description + mode: subagent only)."""
+    fm, body = extract_frontmatter(raw_md)
+    desc = fm.get("description", "pstack subagent")
+    return f"---\ndescription: {json.dumps(desc)}\nmode: subagent\n---\n\n{body.lstrip()}"
+
+
+def render_opencode_command(skill_name: str, description: str) -> str:
+    """Emit an OpenCode slash command wrapper for a pstack skill."""
+    desc = description or f"Run pstack {skill_name} skill"
+    return (
+        f"---\n"
+        f"description: {json.dumps(desc)}\n"
+        f"---\n"
+        f"Load the `{skill_name}` skill using OpenCode's `skill` tool "
+        f"(or read `~/.local/share/pstack/opencode/skills/{skill_name}/SKILL.md`) "
+        f"and read `~/.local/share/pstack/opencode/docs/harness/opencode.md` once per session before following it.\n\n"
+        f"Apply it to this request:\n"
+        f"$ARGUMENTS\n"
+    )
+
+
 def inject_adapter_pointer(
     files: dict[str, FileEntry],
     skills: list[str],
@@ -324,14 +382,41 @@ def render_all() -> tuple[dict[str, FileEntry], dict[str, int]]:
     for rel, entry in cc_files.items():
         rendered[f"claude-code/{rel}"] = entry
 
-    # 3. Generic (Codex CLI, OpenCode, Gemini CLI): harness/generic/
+    # 3. OpenCode (v2+): harness/opencode/
+    oc_files = build_base_files(ADAPTERS["opencode"])
+    oc_files["AGENTS.md"] = FileEntry(data=OPENCODE_BOOTSTRAP.encode("utf-8"))
+    for agent_path in walk_files(AGENTS_DIR):
+        if agent_path.suffix == ".md":
+            rel = agent_path.relative_to(ROOT).as_posix()
+            oc_files[rel] = FileEntry(
+                data=render_opencode_agent(agent_path.read_text(encoding="utf-8")).encode("utf-8")
+            )
+    for skill in skills:
+        if skill.startswith("principle-"):
+            continue
+        skill_text = (SKILLS_DIR / skill / "SKILL.md").read_text(encoding="utf-8")
+        fm, _ = extract_frontmatter(skill_text)
+        oc_files[f"commands/{skill}.md"] = FileEntry(
+            data=render_opencode_command(skill, fm.get("description", "")).encode("utf-8")
+        )
+    inject_adapter_pointer(
+        oc_files,
+        skills,
+        wrap_map,
+        "In OpenCode, read [the OpenCode adapter](../../docs/harness/opencode.md) (or `~/.local/share/pstack/opencode/docs/harness/opencode.md` if symlinked) once per session before you follow this skill. It maps the Cursor names in pstack skills to OpenCode.",
+    )
+    rewrite_and_check_links(oc_files, "opencode", dangling)
+    for rel, entry in oc_files.items():
+        rendered[f"opencode/{rel}"] = entry
+
+    # 4. Generic (Codex CLI, Gemini CLI): harness/generic/
     gen_files = build_base_files(ADAPTERS["generic"])
     gen_files["AGENTS.md"] = FileEntry(data=GENERIC_BOOTSTRAP.encode("utf-8"))
     inject_adapter_pointer(
         gen_files,
         skills,
         wrap_map,
-        "In Codex, OpenCode, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.",
+        "In Codex, Gemini CLI, or other portable harnesses, read [the generic harness adapter](../../docs/harness/generic.md) (or `~/.local/share/pstack/generic/docs/harness/generic.md` if symlinked) once per session before you follow this skill.",
     )
     rewrite_and_check_links(gen_files, "generic", dangling)
     for rel, entry in gen_files.items():
@@ -392,7 +477,7 @@ def main() -> int:
 
     print(
         f"Built {stats['skills']} skills ({stats['wrapped']} with adapter pointers), "
-        f"{stats['files']} total files across antigravity, claude-code, and generic."
+        f"{stats['files']} total files across antigravity, claude-code, opencode, and generic."
     )
     return 0
 

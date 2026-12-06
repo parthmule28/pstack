@@ -145,11 +145,58 @@ class PstackTestCase(unittest.TestCase):
         self.assertTrue(user_skill.is_dir())
         self.assertTrue(colliding.is_dir())
 
-    def test_opencode_and_project_init(self) -> None:
+    def test_opencode_full_install_and_uninstall_and_project_init(self) -> None:
+        agents_md = self.home / ".config" / "opencode" / "AGENTS.md"
+        agents_md.parent.mkdir(parents=True)
+        agents_md.write_text("# My custom OpenCode rules\n\nKeep tests fast.\n", encoding="utf-8")
+
         res = self.run_cli("install", "--harness", "opencode", "--scope", "user")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        oc_link = self.home / ".config" / "opencode" / "skills" / "team-workflow"
-        self.assertTrue(oc_link.is_symlink())
+
+        oc_skill = self.home / ".config" / "opencode" / "skills" / "team-workflow"
+        self.assertTrue(oc_skill.is_symlink())
+        self.assertEqual(
+            oc_skill.resolve(),
+            (REPO_ROOT / "harness" / "opencode" / "skills" / "team-workflow").resolve(),
+        )
+
+        poteto_agent = self.home / ".config" / "opencode" / "agents" / "poteto-agent.md"
+        comment_agent = self.home / ".config" / "opencode" / "agents" / "comment-sicko.md"
+        self.assertTrue(poteto_agent.is_symlink())
+        self.assertTrue(comment_agent.is_symlink())
+        agent_text = poteto_agent.read_text(encoding="utf-8")
+        self.assertIn("mode: subagent", agent_text)
+        self.assertNotIn("is_background:", agent_text)
+        self.assertNotIn("model: inherit-parent", agent_text)
+
+        cmd_poteto = self.home / ".config" / "opencode" / "commands" / "poteto-mode.md"
+        cmd_team = self.home / ".config" / "opencode" / "commands" / "team-workflow.md"
+        self.assertTrue(cmd_poteto.is_symlink())
+        self.assertTrue(cmd_team.is_symlink())
+        self.assertIn("$ARGUMENTS", cmd_poteto.read_text(encoding="utf-8"))
+        # principle-* skills should not generate noisy slash commands
+        self.assertFalse((self.home / ".config" / "opencode" / "commands" / "principle-prove-it-works.md").exists())
+
+        # AGENTS.md preserves custom text and adds marked block
+        merged_md = agents_md.read_text(encoding="utf-8")
+        self.assertIn("# My custom OpenCode rules", merged_md)
+        self.assertIn("<!-- pstack:start -->", merged_md)
+        self.assertIn("docs/harness/opencode.md", merged_md)
+
+        # Re-install is idempotent on AGENTS.md
+        res2 = self.run_cli("install", "--harness", "opencode", "--scope", "user")
+        self.assertEqual(res2.returncode, 0, res2.stdout + res2.stderr)
+        self.assertEqual(agents_md.read_text(encoding="utf-8"), merged_md)
+
+        # Uninstall cleans managed links and restores AGENTS.md custom content
+        un_res = self.run_cli("uninstall", "--harness", "opencode", "--scope", "user")
+        self.assertEqual(un_res.returncode, 0, un_res.stdout + un_res.stderr)
+        self.assertFalse(oc_skill.exists() or oc_skill.is_symlink())
+        self.assertFalse(poteto_agent.exists() or poteto_agent.is_symlink())
+        self.assertFalse(cmd_poteto.exists() or cmd_poteto.is_symlink())
+        restored = agents_md.read_text(encoding="utf-8")
+        self.assertIn("# My custom OpenCode rules", restored)
+        self.assertNotIn("<!-- pstack:start -->", restored)
 
         init_res = self.run_cli(
             "init-project",

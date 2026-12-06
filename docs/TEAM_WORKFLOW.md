@@ -19,7 +19,7 @@ Or install for a specific harness:
 ```bash
 ./bin/pstack install --harness antigravity --scope user
 ./bin/pstack install --harness claude-code --scope user
-./bin/pstack install --harness opencode --scope user
+./bin/pstack install --harness opencode --scope user  # installs skills, subagents, slash commands, and AGENTS.md block
 ./bin/pstack install --harness codex --scope user
 ./bin/pstack install --harness gemini --scope user
 ```

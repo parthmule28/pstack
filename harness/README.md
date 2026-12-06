@@ -5,7 +5,8 @@ This directory is generated from `skills/`, `agents/`, `docs/guide/`, `docs/harn
 Targets:
 - `antigravity/pstack/` — Antigravity plugin bundle (register `harness/antigravity` in `plugins.json`).
 - `claude-code/` — Claude Code plugin bundle (skills, agents, adapter).
-- `generic/` — Portable bundle for Codex CLI, OpenCode, Gemini CLI, and `AGENTS.md` harnesses.
+- `opencode/` — OpenCode v2 bundle (skills, custom subagents, slash commands, adapter, `AGENTS.md`).
+- `generic/` — Portable bundle for Codex CLI, Gemini CLI, and `AGENTS.md` harnesses.
 
 After editing source files, rebuild and verify:
 ```bash
