@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pstack",
   "version": "0.15.51",
-  "description": "Model- and harness-agnostic pstack agent workflow framework with live updates and multi-dev PR playbooks. Originally created by Lauren Tan.",
+  "description": "Model- and harness-agnostic pstack agent workflow framework for multi-dev team coordination (Project boards & PRs). Originally created by Lauren Tan.",
   "author": {
     "name": "Lauren Tan"
   },

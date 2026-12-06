@@ -24,11 +24,11 @@ Or install for a specific harness:
 ./bin/pstack install --harness gemini --scope user
 ```
 
-Because `bin/pstack` links directly to the generated `harness/` trees inside your local clone, edits take effect live without reinstalling.
+Because `bin/pstack` symlinks directly to the generated `harness/` trees inside your local clone, edits in your clone are picked up without reinstalling.
 
-### Live Updates
+### Pulling Updates from This Repo
 
-Whenever either of you pushes improvements to `parthmule28/pstack`, pull and refresh links with one command:
+Whenever either of you pushes workflow improvements to `parthmule28/pstack` (this repo, not upstream `cursor/plugins`), pull and refresh local links with one command:
 
 ```bash
 ./bin/pstack update
@@ -108,4 +108,4 @@ Treat `parthmule28/pstack` the same way:
 - Branch off `main` in your `pstack` clone when adding a new skill, playbook, or harness adapter fix.
 - Run `python3 scripts/build_harnesses.py` and `python3 -m unittest discover -s tests -v`.
 - Open a PR on `parthmule28/pstack` (CI checks `scripts/build_harnesses.py --check` and the unit test suite automatically).
-- Once merged, both of you run `./bin/pstack update` to get the changes live immediately.
+- Once merged, both of you run `./bin/pstack update` to pull the changes into your local clones and refresh symlinks.

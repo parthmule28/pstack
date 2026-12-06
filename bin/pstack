@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live-updating installer and project manager for pstack."""
+"""Harness installer and project manager for pstack."""
 
 from __future__ import annotations
 
@@ -626,7 +626,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_build.add_argument("--check", action="store_true", help="Check if harness/ is up to date.")
     p_build.set_defaults(func=cmd_build)
 
-    p_install = sub.add_parser("install", help="Install live links for one or more harnesses.")
+    p_install = sub.add_parser("install", help="Link local harness files for one or more harnesses.")
     p_install.add_argument("--harness", required=True, choices=HARNESS_CHOICES)
     p_install.add_argument("--scope", default="user", choices=("user", "project"))
     p_install.add_argument("--project", help="Project directory when --scope project.")

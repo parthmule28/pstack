@@ -7,7 +7,7 @@
     {
       "name": "pstack",
       "source": "./harness/claude-code",
-      "description": "Model- and harness-agnostic pstack agent workflow framework with live updates and multi-dev PR playbooks. Originally created by Lauren Tan."
+      "description": "Model- and harness-agnostic pstack agent workflow framework for multi-dev team coordination (Project boards & PRs). Originally created by Lauren Tan."
     }
   ]
 }

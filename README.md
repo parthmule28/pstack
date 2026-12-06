@@ -1,16 +1,16 @@
 # pstack
 
-A **model- and harness-agnostic** engineering workflow framework based on **pstack** (originally created by [Lauren Tan (`@poteto`)](https://x.com/poteto) at [Cursor](https://github.com/cursor/plugins/tree/main/pstack)).
+A **model- and harness-agnostic** workflow framework for **multi-developer team coordination** based on **pstack** (originally created by [Lauren Tan (`@poteto`)](https://x.com/poteto) at [Cursor](https://github.com/cursor/plugins/tree/main/pstack)).
 
 > *"if you want to go fast, go deep first. pstack helps you write less, but higher quality code — rigorous agent workflows you can parallelize with confidence."*
 
-This repository (`parthmule28/pstack`) turns pstack into a portable, live-updating framework across **Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, and **Gemini CLI**, with a shared multi-developer **GitHub Project board + PR workflow**.
+This repository (`parthmule28/pstack`) is a standalone fork seeded from `cursor/plugins/pstack` (`v0.15.51`) with **no automatic syncing against upstream** (see [UPSTREAM.md](./UPSTREAM.md)). It packages pstack for **Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, and **Gemini CLI**, alongside playbooks and templates for collaborating via **GitHub Project boards and Pull Requests**.
 
 ---
 
 ## Quickstart
 
-Clone once and install live links for your detected harnesses:
+Clone once and link your local clone into your detected agent harnesses:
 
 ```bash
 git clone https://github.com/parthmule28/pstack.git
@@ -36,12 +36,12 @@ You can also install per-project (`.agents/` or `.claude/`):
 
 ---
 
-## Live Updates
+## Pulling Team Updates
 
-`bin/pstack` links directly to the generated trees in `harness/`, so updates take effect immediately:
+`bin/pstack install` points your harnesses at the generated `harness/` trees inside your local clone (via `plugins.json` or symlinks). When you or your teammates push workflow changes to `parthmule28/pstack`, pull and refresh your local links with:
 
 ```bash
-./bin/pstack update          # git pull --ff-only + rebuild harness/ + refresh symlinks
+./bin/pstack update          # git pull --ff-only from this repo + rebuild harness/ + refresh symlinks
 ./bin/pstack status          # inspect repo commit, harness build health, and linked targets
 ```
 
@@ -83,7 +83,7 @@ Then use `/poteto-mode` with the **Team board PR** playbook ([skills/poteto-mode
 - `agents/` — `poteto-agent` and `comment-sicko` delegate definitions
 - `docs/harness/` — Translation adapters for [Antigravity](./docs/harness/antigravity.md), [Claude Code](./docs/harness/claude-code.md), and [Generic / Codex / OpenCode / Gemini CLI](./docs/harness/generic.md)
 - `scripts/build_harnesses.py` — Zero-dependency Python builder & validator for `harness/`
-- `bin/pstack` — Zero-dependency live-linking installer, updater, and project scaffolder
+- `bin/pstack` — Zero-dependency symlink-based harness installer, team updater, and project scaffolder
 - `templates/project/` — Multi-dev `AGENTS.md`, `.pstack/team.json`, PR template, and issue form
 
 After editing any skill, agent, or adapter:

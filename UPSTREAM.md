@@ -9,4 +9,4 @@ This repository (`parthmule28/pstack`) is an independent standalone fork of **ps
 
 ## Divergence Notes
 
-This repository is maintained independently with no automated upstream sync. It adapts pstack into a model- and harness-agnostic framework supporting Antigravity, Claude Code, Codex CLI, OpenCode, and Gemini CLI, with live local installation/updating (`bin/pstack`) and multi-developer GitHub Project board + PR workflows (`docs/TEAM_WORKFLOW.md`).
+This repository is maintained independently with no automated upstream sync. It adapts pstack into a model- and harness-agnostic framework supporting Antigravity, Claude Code, Codex CLI, OpenCode, and Gemini CLI, with symlink-based local installation/updating (`bin/pstack`) and multi-developer GitHub Project board + PR workflows (`docs/TEAM_WORKFLOW.md`).
