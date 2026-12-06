@@ -1,0 +1,13 @@
+{
+  "name": "parthmule28-pstack",
+  "owner": {
+    "name": "Parth Mule"
+  },
+  "plugins": [
+    {
+      "name": "pstack",
+      "source": "./harness/claude-code",
+      "description": "Model- and harness-agnostic pstack agent workflow framework with live updates and multi-dev PR playbooks. Originally created by Lauren Tan."
+    }
+  ]
+}

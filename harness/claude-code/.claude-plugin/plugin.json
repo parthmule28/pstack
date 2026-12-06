@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "pstack",
+  "version": "0.15.51",
+  "description": "Model- and harness-agnostic pstack agent workflow framework with live updates and multi-dev PR playbooks. Originally created by Lauren Tan.",
+  "author": {
+    "name": "Lauren Tan"
+  },
+  "homepage": "https://github.com/parthmule28/pstack",
+  "repository": "https://github.com/parthmule28/pstack",
+  "license": "MIT",
+  "keywords": [
+    "pstack",
+    "poteto-mode",
+    "workflow",
+    "principles",
+    "agent-style",
+    "subagents",
+    "unslop"
+  ]
+}

@@ -1,0 +1,101 @@
+# pstack
+
+A **model- and harness-agnostic** engineering workflow framework based on **pstack** (originally created by [Lauren Tan (`@poteto`)](https://x.com/poteto) at [Cursor](https://github.com/cursor/plugins/tree/main/pstack)).
+
+> *"if you want to go fast, go deep first. pstack helps you write less, but higher quality code — rigorous agent workflows you can parallelize with confidence."*
+
+This repository (`parthmule28/pstack`) turns pstack into a portable, live-updating framework across **Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, and **Gemini CLI**, with a shared multi-developer **GitHub Project board + PR workflow**.
+
+---
+
+## Quickstart
+
+Clone once and install live links for your detected harnesses:
+
+```bash
+git clone https://github.com/parthmule28/pstack.git
+cd pstack
+./bin/pstack install --harness all --scope user
+```
+
+Or target a specific harness:
+
+```bash
+./bin/pstack install --harness antigravity --scope user
+./bin/pstack install --harness claude-code --scope user
+./bin/pstack install --harness opencode --scope user
+./bin/pstack install --harness codex --scope user
+./bin/pstack install --harness gemini --scope user
+```
+
+You can also install per-project (`.agents/` or `.claude/`):
+
+```bash
+./bin/pstack install --harness antigravity --scope project --project /path/to/repo
+```
+
+---
+
+## Live Updates
+
+`bin/pstack` links directly to the generated trees in `harness/`, so updates take effect immediately:
+
+```bash
+./bin/pstack update          # git pull --ff-only + rebuild harness/ + refresh symlinks
+./bin/pstack status          # inspect repo commit, harness build health, and linked targets
+```
+
+---
+
+## Model Configuration
+
+Run `/setup-pstack` in your harness, or copy [config/models.example.md](https://github.com/parthmule28/pstack/blob/main/config/models.example.md) to your harness's config path:
+
+- **Antigravity**: `~/.gemini/config/pstack-models.md`
+- **Claude Code**: `~/.claude/rules/pstack-models.md`
+- **Codex / OpenCode / Gemini CLI**: `~/.config/pstack/models.md`
+
+Setting a role to `inherit-parent` runs it on your active session model, keeping every skill portable across providers.
+
+---
+
+## Multi-Developer Project Board + PR Workflow
+
+See [docs/TEAM_WORKFLOW.md](./docs/TEAM_WORKFLOW.md) for the full two-developer setup.
+
+Scaffold a shared project repository in one command:
+
+```bash
+./bin/pstack init-project /path/to/your-project --repo owner/project --teammate friend-handle
+```
+
+Then use `/poteto-mode` with the **Team board PR** playbook ([skills/poteto-mode/playbooks/team-board-pr.md](./skills/poteto-mode/playbooks/team-board-pr.md)) or the **team-workflow** skill ([skills/team-workflow/SKILL.md](./skills/team-workflow/SKILL.md)) to:
+- Check open teammate PRs before touching files
+- Claim ready issues on the GitHub Project board
+- Build & verify with pstack principles and TDD/verification skills
+- Ship `Closes #<issue>` PRs with proof and review teammates' PRs via `gh`
+
+---
+
+## Architecture
+
+- `skills/` — 61 modular pstack skills (including `poteto-mode`, `setup-pstack`, `team-workflow`, `arena`, `interrogate`, `swarm`, `tdd`, `unslop`, `no-comments`, and `principle-*`)
+- `agents/` — `poteto-agent` and `comment-sicko` delegate definitions
+- `docs/harness/` — Translation adapters for [Antigravity](https://github.com/parthmule28/pstack/blob/main/docs/harness/antigravity.md), [Claude Code](./docs/harness/claude-code.md), and [Generic / Codex / OpenCode / Gemini CLI](https://github.com/parthmule28/pstack/blob/main/docs/harness/generic.md)
+- `scripts/build_harnesses.py` — Zero-dependency Python builder & validator for `harness/`
+- `bin/pstack` — Zero-dependency live-linking installer, updater, and project scaffolder
+- `templates/project/` — Multi-dev `AGENTS.md`, `.pstack/team.json`, PR template, and issue form
+
+After editing any skill, agent, or adapter:
+
+```bash
+python3 scripts/build_harnesses.py
+python3 scripts/build_harnesses.py --check
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## License & Attribution
+
+MIT License — see [LICENSE](./LICENSE) and [UPSTREAM.md](https://github.com/parthmule28/pstack/blob/main/UPSTREAM.md).

@@ -1,0 +1,670 @@
+#!/usr/bin/env python3
+"""Live-updating installer and project manager for pstack."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+BUILD_SCRIPT = REPO_ROOT / "scripts" / "build_harnesses.py"
+TEMPLATES_DIR = REPO_ROOT / "templates" / "project"
+HARNESS_DIR = REPO_ROOT / "harness"
+
+HARNESS_CHOICES = (
+    "antigravity",
+    "claude-code",
+    "codex",
+    "opencode",
+    "gemini",
+    "generic",
+    "all",
+)
+
+
+def config_dir() -> Path:
+    """Return pstack state/config directory (supports PSTACK_CONFIG_DIR override)."""
+    override = os.environ.get("PSTACK_CONFIG_DIR")
+    if override:
+        return Path(override).expanduser()
+    return Path.home() / ".config" / "pstack"
+
+
+def installs_file() -> Path:
+    """Return path to installs.json state file."""
+    return config_dir() / "installs.json"
+
+
+def share_dir() -> Path:
+    """Return ~/.local/share/pstack path."""
+    return Path.home() / ".local" / "share" / "pstack"
+
+
+def load_installs() -> dict[str, Any]:
+    """Load recorded installs from installs.json."""
+    path = installs_file()
+    if not path.is_file():
+        return {"version": 1, "targets": []}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("targets"), list):
+            return data
+    except json.JSONDecodeError:
+        pass
+    return {"version": 1, "targets": []}
+
+
+def save_installs(data: dict[str, Any]) -> None:
+    """Persist installs.json safely."""
+    path = installs_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def run_build(check: bool = False, quiet: bool = False) -> int:
+    """Run scripts/build_harnesses.py."""
+    cmd = [sys.executable, str(BUILD_SCRIPT)]
+    if check:
+        cmd.append("--check")
+    if quiet:
+        proc = subprocess.run(cmd, cwd=REPO_ROOT, text=True, capture_output=True)
+        if proc.returncode != 0:
+            sys.stdout.write(proc.stdout)
+            sys.stderr.write(proc.stderr)
+        return proc.returncode
+    return subprocess.run(cmd, cwd=REPO_ROOT).returncode
+
+
+def ensure_built() -> None:
+    """Build harness trees if missing or out of date."""
+    if not HARNESS_DIR.is_dir() or run_build(check=True, quiet=True) != 0:
+        rc = run_build(check=False)
+        if rc != 0:
+            raise SystemExit(rc)
+
+
+def detect_harnesses() -> list[str]:
+    """Detect user-installed agent harnesses on this machine."""
+    home = Path.home()
+    found: list[str] = []
+    if shutil.which("agy") or (home / ".gemini" / "antigravity-cli").exists() or (home / ".gemini" / "config").exists():
+        found.append("antigravity")
+    if shutil.which("claude") or (home / ".claude").exists():
+        found.append("claude-code")
+    if shutil.which("opencode") or (home / ".config" / "opencode").exists():
+        found.append("opencode")
+    if shutil.which("codex") or (home / ".codex").exists():
+        found.append("codex")
+    if shutil.which("gemini") or (home / ".gemini" / "settings.json").exists() or (home / ".gemini" / "skills").exists():
+        found.append("gemini")
+    return found
+
+
+def same_resolved(a: str | Path, b: str | Path) -> bool:
+    """Return True if two paths resolve to the same filesystem path."""
+    try:
+        return Path(a).expanduser().resolve() == Path(b).expanduser().resolve()
+    except OSError:
+        return str(a) == str(b)
+
+
+def ensure_symlink(src: Path, dest: Path, force: bool = False, dry_run: bool = False) -> str:
+    """Create or update symlink dest -> src safely without clobbering user files."""
+    if dest.is_symlink():
+        try:
+            if dest.resolve() == src.resolve():
+                return "unchanged"
+        except OSError:
+            pass
+        if not dry_run:
+            dest.unlink()
+            dest.symlink_to(src)
+        return "updated"
+
+    if dest.exists():
+        if not force:
+            print(f"SKIP {dest} (exists and is not a symlink; pass --force to replace)", file=sys.stderr)
+            return "skipped"
+        if not dry_run:
+            if dest.is_dir():
+                shutil.rmtree(dest)
+            else:
+                dest.unlink()
+            dest.symlink_to(src)
+        return "replaced"
+
+    if not dry_run:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.symlink_to(src)
+    return "linked"
+
+
+def remove_managed_symlink(link_path: Path, expected_prefix: Path, dry_run: bool = False) -> bool:
+    """Remove a symlink only if it is a symlink pointing inside expected_prefix (or broken)."""
+    if not link_path.is_symlink():
+        return False
+    try:
+        resolved = link_path.resolve()
+        is_ours = expected_prefix.resolve() in (resolved, *resolved.parents)
+    except OSError:
+        is_ours = True
+    if not is_ours:
+        return False
+    if not dry_run:
+        link_path.unlink()
+    return True
+
+
+def merge_plugins_json(json_path: Path, entry_path: Path, dry_run: bool = False) -> str:
+    """Non-destructively add entry_path to entries in plugins.json."""
+    data: dict[str, Any] = {}
+    if json_path.is_file():
+        try:
+            parsed = json.loads(json_path.read_text(encoding="utf-8"))
+            if isinstance(parsed, dict):
+                data = parsed
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"Invalid JSON in {json_path}: {exc}") from exc
+
+    entries = data.get("entries")
+    if entries is None:
+        entries = []
+    elif not isinstance(entries, list):
+        raise SystemExit(f"Expected 'entries' list in {json_path}")
+
+    target_str = str(entry_path)
+    already = any(
+        isinstance(item, dict) and isinstance(item.get("path"), str) and same_resolved(item["path"], entry_path)
+        for item in entries
+    )
+    if already:
+        return "unchanged"
+
+    entries.append({"path": target_str})
+    data["entries"] = entries
+    if not dry_run:
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return "merged"
+
+
+def unmerge_plugins_json(json_path: Path, entry_path: Path, dry_run: bool = False) -> bool:
+    """Remove entry_path from plugins.json entries without disturbing other entries."""
+    if not json_path.is_file():
+        return False
+    try:
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return False
+    entries = data.get("entries")
+    if not isinstance(entries, list):
+        return False
+    filtered = [
+        item
+        for item in entries
+        if not (isinstance(item, dict) and isinstance(item.get("path"), str) and same_resolved(item["path"], entry_path))
+    ]
+    if len(filtered) == len(entries):
+        return False
+    data["entries"] = filtered
+    if not dry_run:
+        json_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return True
+
+
+def sync_symlink_group(
+    src_items: list[tuple[str, Path]],
+    dest_dir: Path,
+    previous_names: list[str],
+    expected_prefix: Path,
+    force: bool,
+    dry_run: bool,
+) -> tuple[list[str], dict[str, int]]:
+    """Sync a directory of managed symlinks and prune removed pstack items."""
+    counts = {"linked": 0, "updated": 0, "unchanged": 0, "pruned": 0, "skipped": 0}
+    desired = {name: src for name, src in src_items}
+    kept: list[str] = []
+
+    for old_name in previous_names:
+        if old_name not in desired:
+            if remove_managed_symlink(dest_dir / old_name, expected_prefix, dry_run=dry_run):
+                counts["pruned"] += 1
+
+    for name, src in sorted(desired.items()):
+        status = ensure_symlink(src, dest_dir / name, force=force, dry_run=dry_run)
+        if status == "replaced":
+            counts["updated"] += 1
+            kept.append(name)
+        elif status == "skipped":
+            counts["skipped"] += 1
+        else:
+            counts[status] += 1
+            kept.append(name)
+
+    return kept, counts
+
+
+def target_key(harness: str, scope: str, project: str | None) -> tuple[str, str, str | None]:
+    """Normalize target identity key."""
+    return (harness, scope, str(Path(project).resolve()) if project else None)
+
+
+def find_target(data: dict[str, Any], harness: str, scope: str, project: str | None) -> dict[str, Any] | None:
+    """Find matching target record in installs.json."""
+    want = target_key(harness, scope, project)
+    for item in data["targets"]:
+        if target_key(item["harness"], item["scope"], item.get("project")) == want:
+            return item
+    return None
+
+
+def upsert_target(data: dict[str, Any], record: dict[str, Any]) -> None:
+    """Insert or replace target record in installs.json."""
+    want = target_key(record["harness"], record["scope"], record.get("project"))
+    data["targets"] = [
+        item for item in data["targets"] if target_key(item["harness"], item["scope"], item.get("project")) != want
+    ]
+    data["targets"].append(record)
+
+
+def install_one(
+    harness: str,
+    scope: str,
+    project_path: Path | None,
+    use_symlink: bool,
+    force: bool,
+    dry_run: bool,
+    state: dict[str, Any],
+) -> None:
+    """Install or re-sync a single harness target."""
+    if scope == "project" and project_path is None:
+        raise SystemExit("--project <path> is required when --scope project")
+    proj_str = str(project_path.resolve()) if project_path else None
+    existing = find_target(state, harness, scope, proj_str) or {}
+    home = Path.home()
+
+    if harness == "antigravity":
+        ag_entry = HARNESS_DIR / "antigravity"
+        if scope == "user":
+            pj = home / ".gemini" / "config" / "plugins.json"
+            status = merge_plugins_json(pj, ag_entry, dry_run=dry_run)
+            record = {
+                "harness": harness,
+                "scope": scope,
+                "project": None,
+                "mode": "plugins_json",
+                "plugins_json": str(pj),
+                "entry_path": str(ag_entry),
+            }
+        elif use_symlink:
+            dest = project_path / ".agents" / "plugins" / "pstack"
+            status = ensure_symlink(ag_entry / "pstack", dest, force=force, dry_run=dry_run)
+            record = {
+                "harness": harness,
+                "scope": scope,
+                "project": proj_str,
+                "mode": "plugin_symlink",
+                "plugin_link": str(dest),
+            }
+        else:
+            pj = project_path / ".agents" / "plugins.json"
+            status = merge_plugins_json(pj, ag_entry, dry_run=dry_run)
+            record = {
+                "harness": harness,
+                "scope": scope,
+                "project": proj_str,
+                "mode": "plugins_json",
+                "plugins_json": str(pj),
+                "entry_path": str(ag_entry),
+            }
+        if not dry_run:
+            upsert_target(state, record)
+        print(f"{'[dry-run] ' if dry_run else ''}antigravity ({scope}): {status}")
+        return
+
+    if harness == "claude-code":
+        tree = HARNESS_DIR / "claude-code"
+        base_dest = home / ".claude" if scope == "user" else project_path / ".claude"
+        root_link = share_dir() / "claude-code" if scope == "user" else None
+        if root_link is not None:
+            ensure_symlink(tree, root_link, force=force, dry_run=dry_run)
+
+        skill_items = [(d.name, d) for d in sorted((tree / "skills").iterdir()) if d.is_dir()]
+        agent_items = [(f.name, f) for f in sorted((tree / "agents").glob("*.md"))]
+
+        prev_skills = existing.get("skills", [])
+        prev_agents = existing.get("agents", [])
+        kept_skills, s_counts = sync_symlink_group(
+            skill_items, base_dest / "skills", prev_skills, tree, force, dry_run
+        )
+        kept_agents, a_counts = sync_symlink_group(
+            agent_items, base_dest / "agents", prev_agents, tree, force, dry_run
+        )
+        record = {
+            "harness": harness,
+            "scope": scope,
+            "project": proj_str,
+            "mode": "symlinks",
+            "skills_dir": str(base_dest / "skills"),
+            "agents_dir": str(base_dest / "agents"),
+            "root_link": str(root_link) if root_link else None,
+            "skills": kept_skills,
+            "agents": kept_agents,
+        }
+        if not dry_run:
+            upsert_target(state, record)
+        print(
+            f"{'[dry-run] ' if dry_run else ''}claude-code ({scope}): "
+            f"skills={len(kept_skills)} (+{s_counts['linked']}/~{s_counts['updated']}/-{s_counts['pruned']}), "
+            f"agents={len(kept_agents)}"
+        )
+        return
+
+    # Generic / Codex / OpenCode / Gemini CLI
+    tree = HARNESS_DIR / "generic"
+    root_link = share_dir() / "generic" if scope == "user" else None
+    if root_link is not None:
+        ensure_symlink(tree, root_link, force=force, dry_run=dry_run)
+
+    if scope == "project":
+        skills_dest = project_path / ".agents" / "skills"
+    elif harness == "opencode":
+        skills_dest = home / ".config" / "opencode" / "skills"
+    elif harness == "codex":
+        skills_dest = home / ".codex" / "skills"
+    elif harness == "gemini":
+        skills_dest = home / ".gemini" / "skills"
+    else:
+        skills_dest = home / ".agents" / "skills"
+
+    skill_items = [(d.name, d) for d in sorted((tree / "skills").iterdir()) if d.is_dir()]
+    prev_skills = existing.get("skills", [])
+    kept_skills, counts = sync_symlink_group(
+        skill_items, skills_dest, prev_skills, tree, force, dry_run
+    )
+    record = {
+        "harness": harness,
+        "scope": scope,
+        "project": proj_str,
+        "mode": "symlinks",
+        "skills_dir": str(skills_dest),
+        "root_link": str(root_link) if root_link else None,
+        "skills": kept_skills,
+    }
+    if not dry_run:
+        upsert_target(state, record)
+    print(
+        f"{'[dry-run] ' if dry_run else ''}{harness} ({scope}): "
+        f"skills={len(kept_skills)} (+{counts['linked']}/~{counts['updated']}/-{counts['pruned']}) -> {skills_dest}"
+    )
+
+
+def uninstall_one(record: dict[str, Any], state: dict[str, Any], dry_run: bool) -> None:
+    """Remove managed symlinks or plugins.json entries for one installed target."""
+    harness = record["harness"]
+    scope = record["scope"]
+    mode = record.get("mode")
+
+    if mode == "plugins_json":
+        removed = unmerge_plugins_json(Path(record["plugins_json"]), Path(record["entry_path"]), dry_run=dry_run)
+        print(f"{'[dry-run] ' if dry_run else ''}uninstalled {harness} ({scope}): {'removed entry' if removed else 'already absent'}")
+    elif mode == "plugin_symlink":
+        removed = remove_managed_symlink(Path(record["plugin_link"]), HARNESS_DIR, dry_run=dry_run)
+        print(f"{'[dry-run] ' if dry_run else ''}uninstalled {harness} ({scope}): {'removed symlink' if removed else 'already absent'}")
+    elif mode == "symlinks":
+        removed_count = 0
+        if record.get("skills_dir"):
+            sdir = Path(record["skills_dir"])
+            for name in record.get("skills", []):
+                if remove_managed_symlink(sdir / name, HARNESS_DIR, dry_run=dry_run):
+                    removed_count += 1
+        if record.get("agents_dir"):
+            adir = Path(record["agents_dir"])
+            for name in record.get("agents", []):
+                if remove_managed_symlink(adir / name, HARNESS_DIR, dry_run=dry_run):
+                    removed_count += 1
+        print(f"{'[dry-run] ' if dry_run else ''}uninstalled {harness} ({scope}): removed {removed_count} links")
+
+    if not dry_run:
+        want = target_key(harness, scope, record.get("project"))
+        state["targets"] = [
+            item for item in state["targets"] if target_key(item["harness"], item["scope"], item.get("project")) != want
+        ]
+        root_link = record.get("root_link")
+        if root_link and not any(item.get("root_link") == root_link for item in state["targets"]):
+            remove_managed_symlink(Path(root_link), HARNESS_DIR, dry_run=False)
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    return run_build(check=args.check)
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    if not args.dry_run:
+        ensure_built()
+    elif not HARNESS_DIR.is_dir():
+        ensure_built()
+
+    project_path = Path(args.project).expanduser().resolve() if args.project else None
+    if args.scope == "project" and project_path is None:
+        raise SystemExit("--project <path> is required with --scope project")
+
+    if args.harness == "all":
+        if args.scope == "project":
+            targets = ["antigravity", "claude-code", "generic"]
+        elif args.include_uninstalled:
+            targets = ["antigravity", "claude-code", "opencode", "codex", "gemini"]
+        else:
+            targets = detect_harnesses()
+            if not targets:
+                targets = ["antigravity", "claude-code", "generic"]
+    else:
+        targets = [args.harness]
+
+    state = load_installs()
+    for h in targets:
+        install_one(
+            harness=h,
+            scope=args.scope,
+            project_path=project_path,
+            use_symlink=args.symlink,
+            force=args.force,
+            dry_run=args.dry_run,
+            state=state,
+        )
+    if not args.dry_run:
+        save_installs(state)
+    return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    if not args.no_pull:
+        proc = subprocess.run(["git", "pull", "--ff-only"], cwd=REPO_ROOT)
+        if proc.returncode != 0:
+            return proc.returncode
+
+    rc = run_build(check=False)
+    if rc != 0:
+        return rc
+
+    state = load_installs()
+    if not state["targets"]:
+        print("No recorded installs to refresh. Run `pstack install` first.")
+        return 0
+
+    for item in list(state["targets"]):
+        proj = Path(item["project"]) if item.get("project") else None
+        install_one(
+            harness=item["harness"],
+            scope=item["scope"],
+            project_path=proj,
+            use_symlink=(item.get("mode") == "plugin_symlink"),
+            force=False,
+            dry_run=False,
+            state=state,
+        )
+    save_installs(state)
+    return 0
+
+
+def cmd_status(_args: argparse.Namespace) -> int:
+    branch = subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        cwd=REPO_ROOT,
+        text=True,
+        capture_output=True,
+    ).stdout.strip()
+    sha = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=REPO_ROOT,
+        text=True,
+        capture_output=True,
+    ).stdout.strip()
+    harness_ok = HARNESS_DIR.is_dir() and run_build(check=True, quiet=True) == 0
+
+    print(f"Repo:       {REPO_ROOT}")
+    print(f"Git:        {branch or 'unborn'} @ {sha or 'none'}")
+    print(f"Harnesses:  {'up to date' if harness_ok else 'OUT OF DATE (run pstack build)'}")
+
+    state = load_installs()
+    print(f"State file: {installs_file()}")
+    if not state["targets"]:
+        print("Installs:   none")
+    else:
+        print("Installs:")
+        for item in state["targets"]:
+            scope = item["scope"] + (f" ({item['project']})" if item.get("project") else "")
+            if item.get("mode") == "plugins_json":
+                print(f"  - {item['harness']} [{scope}] -> {item['plugins_json']}")
+            elif item.get("mode") == "plugin_symlink":
+                print(f"  - {item['harness']} [{scope}] -> {item['plugin_link']}")
+            else:
+                print(f"  - {item['harness']} [{scope}] -> {item['skills_dir']} ({len(item.get('skills', []))} skills)")
+
+    home = Path.home()
+    model_paths = [
+        ("Antigravity", home / ".gemini" / "config" / "pstack-models.md"),
+        ("Claude Code", home / ".claude" / "rules" / "pstack-models.md"),
+        ("Generic", config_dir() / "models.md"),
+    ]
+    print("Models:")
+    for label, path in model_paths:
+        print(f"  - {label}: {path} ({'present' if path.is_file() else 'not configured'})")
+    return 0
+
+
+def cmd_init_project(args: argparse.Namespace) -> int:
+    dest_root = Path(args.path).expanduser().resolve()
+    dest_root.mkdir(parents=True, exist_ok=True)
+
+    mappings = [
+        ("AGENTS.md", dest_root / "AGENTS.md"),
+        (".github/PULL_REQUEST_TEMPLATE.md", dest_root / ".github" / "PULL_REQUEST_TEMPLATE.md"),
+        (".github/ISSUE_TEMPLATE/task.yml", dest_root / ".github" / "ISSUE_TEMPLATE" / "task.yml"),
+    ]
+    for rel, dest in mappings:
+        src = TEMPLATES_DIR / rel
+        if dest.exists() and not args.force:
+            print(f"skip   {dest} (exists)")
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest)
+        print(f"wrote  {dest}")
+
+    team_dest = dest_root / ".pstack" / "team.json"
+    if team_dest.exists() and not args.force:
+        print(f"skip   {team_dest} (exists)")
+    else:
+        team_data = json.loads((TEMPLATES_DIR / ".pstack" / "team.json.example").read_text(encoding="utf-8"))
+        if args.repo:
+            team_data["repo"] = args.repo
+            if "/" in args.repo:
+                team_data["projectOwner"] = args.repo.split("/", 1)[0]
+        if args.teammate:
+            teammates = [t for t in team_data.get("teammates", []) if t != "TEAMMATE_GITHUB_USERNAME"]
+            if args.teammate not in teammates:
+                teammates.append(args.teammate)
+            team_data["teammates"] = teammates
+        team_dest.parent.mkdir(parents=True, exist_ok=True)
+        team_dest.write_text(json.dumps(team_data, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote  {team_dest}")
+
+    return 0
+
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    state = load_installs()
+    proj = str(Path(args.project).expanduser().resolve()) if args.project else None
+    matches = [
+        item
+        for item in list(state["targets"])
+        if (args.harness == "all" or item["harness"] == args.harness)
+        and (args.scope is None or item["scope"] == args.scope)
+        and (proj is None or item.get("project") == proj)
+    ]
+    if not matches:
+        print("No matching recorded installs found.")
+        return 0
+    for item in matches:
+        uninstall_one(item, state, dry_run=args.dry_run)
+    if not args.dry_run:
+        save_installs(state)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pstack", description="Manage pstack harnesses and team projects.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_build = sub.add_parser("build", help="Generate or check harness trees.")
+    p_build.add_argument("--check", action="store_true", help="Check if harness/ is up to date.")
+    p_build.set_defaults(func=cmd_build)
+
+    p_install = sub.add_parser("install", help="Install live links for one or more harnesses.")
+    p_install.add_argument("--harness", required=True, choices=HARNESS_CHOICES)
+    p_install.add_argument("--scope", default="user", choices=("user", "project"))
+    p_install.add_argument("--project", help="Project directory when --scope project.")
+    p_install.add_argument("--symlink", action="store_true", help="Use direct plugin symlink for project Antigravity.")
+    p_install.add_argument("--force", action="store_true", help="Replace existing non-symlink files.")
+    p_install.add_argument("--include-uninstalled", action="store_true", help="With --harness all, install all 5 user harnesses even if undetected.")
+    p_install.add_argument("--dry-run", action="store_true", help="Preview changes without writing.")
+    p_install.set_defaults(func=cmd_install)
+
+    p_update = sub.add_parser("update", help="Pull latest changes, rebuild harnesses, and refresh links.")
+    p_update.add_argument("--no-pull", action="store_true", help="Skip git pull.")
+    p_update.set_defaults(func=cmd_update)
+
+    p_status = sub.add_parser("status", help="Show repo, harness build, and installation status.")
+    p_status.set_defaults(func=cmd_status)
+
+    p_init = sub.add_parser("init-project", help="Scaffold pstack multi-dev templates in a project.")
+    p_init.add_argument("path", help="Target project directory.")
+    p_init.add_argument("--repo", help="GitHub repo (owner/name).")
+    p_init.add_argument("--teammate", help="Teammate GitHub username.")
+    p_init.add_argument("--force", action="store_true", help="Overwrite existing template files.")
+    p_init.set_defaults(func=cmd_init_project)
+
+    p_un = sub.add_parser("uninstall", help="Remove pstack-managed links and plugins.json entries.")
+    p_un.add_argument("--harness", required=True, choices=HARNESS_CHOICES)
+    p_un.add_argument("--scope", choices=("user", "project"))
+    p_un.add_argument("--project", help="Project directory when filtering project-scope installs.")
+    p_un.add_argument("--dry-run", action="store_true", help="Preview uninstall without modifying files.")
+    p_un.set_defaults(func=cmd_uninstall)
+
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

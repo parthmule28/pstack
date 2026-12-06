@@ -1,0 +1,29 @@
+name: Task
+description: Create a scoped task tracked on the team Project board
+title: "[Task]: "
+labels: ["status:ready"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What problem does this solve or what capability does it add?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope & Touched Areas
+      description: Key files, modules, or boundaries expected to change (helps avoid PR collisions).
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: Concrete observable behaviors that must be true when done.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification Plan
+      description: How the author and reviewer will prove the change works (tests, CLI run, UI check).

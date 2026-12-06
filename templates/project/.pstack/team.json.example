@@ -1,0 +1,17 @@
+{
+  "repo": "OWNER/REPO",
+  "defaultBranch": "main",
+  "mergeStrategy": "squash",
+  "projectOwner": "OWNER",
+  "projectNumber": null,
+  "teammates": [
+    "parthmule28",
+    "TEAMMATE_GITHUB_USERNAME"
+  ],
+  "boardColumns": [
+    "Ready",
+    "In Progress",
+    "In Review",
+    "Done"
+  ]
+}
