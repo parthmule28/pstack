@@ -1,4 +1,5 @@
-Closes #
+## Issue
+<!-- Link the issue. Use `Closes <Linear issue URL>` for a complete fix, `Refs <Linear issue URL>` for partial work, or `Closes #<number>` for a GitHub issue this PR completes. -->
 
 ## Why
 <!-- Restate the goal or bug being solved. -->
@@ -12,4 +13,9 @@ Closes #
 ```
 
 ## Reviewer notes
-<!-- Call out schema/API changes, env vars, or files that might overlap with other open PRs. -->
+<!-- Call out shared files, schema/API changes, or config changes. -->
+
+## Ready to merge
+- [ ] Issue linked and any overlap coordinated
+- [ ] Test results recorded and CI green
+- [ ] Teammate approved the current change

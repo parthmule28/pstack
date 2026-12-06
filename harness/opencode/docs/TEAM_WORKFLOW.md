@@ -1,6 +1,6 @@
-# Team Workflow Guide (pstack + GitHub Project Board + PRs)
+# Two-developer workflow (pstack, Linear, and GitHub)
 
-This guide explains how two or more developers can share this `pstack` framework across different AI coding harnesses (Antigravity, Claude Code, Codex CLI, OpenCode, Gemini CLI) and collaborate on a project using a GitHub Project board and Pull Requests.
+Use Linear to see who owns each task and what's in flight. Use GitHub for branches, pull requests, review, and CI. Each developer can use their own AI coding harness.
 
 ---
 
@@ -54,7 +54,7 @@ If you want a zero-config portable baseline across different models or harnesses
 
 ---
 
-## 3. Set Up a Shared Project + GitHub Project Board
+## 3. Connect the shared repository to its Linear project
 
 Inside your shared project repository:
 
@@ -64,41 +64,24 @@ Inside your shared project repository:
   --teammate friend-github-username
 ```
 
-This scaffolds:
-- `AGENTS.md` (team workflow rules for all harnesses)
-- `.pstack/team.json` (board number, teammates, default branch, merge strategy)
-- `.github/PULL_REQUEST_TEMPLATE.md`
-- `.github/ISSUE_TEMPLATE/task.yml`
+1. In `.pstack/team.json`, set `linearProject` to the Linear project name or ID and check that `repo`, `defaultBranch`, and the GitHub usernames in `teammates` are correct. In an existing repository, also replace any GitHub-only rules in `AGENTS.md` and update the [PR template](https://github.com/parthmule28/pstack/blob/main/templates/project/.github/PULL_REQUEST_TEMPLATE.md) while preserving your project-specific instructions.
+2. Each developer connects [Linear MCP](https://linear.app/docs/mcp) in their harness and signs in to GitHub CLI (`gh auth status`). In OpenCode v2, from the shared project's checkout, run `opencode mcp add linear --url https://mcp.linear.app/mcp`, then use `/mcps` to sign in. A read-only connection is enough for the status check; you can claim tasks and update statuses in Linear directly.
+3. Start with the team's existing equivalents of **Todo → In Progress → In Review → Done**. [Linear's GitHub integration](https://linear.app/docs/github) can link PRs and automate these moves. Until that's configured, link the issue and PR manually and update the issue in Linear.
 
-### GitHub Project v2 Board Setup
-
-1. Create a GitHub Project v2 board (either in GitHub UI or via `gh`).
-2. **Important (`gh` auth scope):** Creating or editing GitHub Project v2 boards from the CLI requires the `project` OAuth scope. If `gh auth status` does not list `project`, run:
-   ```bash
-   gh auth refresh -s project
-   ```
-   (If you don't have `project` scope yet, you can still use GitHub Issues + `status:ready` / `status:in-progress` / `status:in-review` labels immediately.)
-3. Put the board number into `.pstack/team.json` (`"projectNumber": 1`) and enable GitHub's built-in **Auto-add to project** / **Item closed -> Done** workflow on the board so merged PRs move cards to `Done` automatically.
-4. Inside your agent session, invoke the **team-workflow** skill (`init` mode) to create the standard `status:*` and `type:*` labels on the repo.
+For a project that uses GitHub Issues, `team-workflow` also supports the GitHub-only path.
 
 ---
 
-## 4. Daily Collaboration Loop
+## 4. Daily checklist
 
-Each developer works in their own harness using the same shared rhythm:
+Try: *“Run team-workflow status. Read active issues in our Linear project, list open GitHub PRs, and flag overlap with the issue I’m about to start.”* This check doesn’t claim or move issues. Use `pickup`, `ship`, or `review` for the next step.
 
-1. **Pick up a task (`team-workflow` pickup / `Team board PR` playbook):**
-   - Ask your agent: *"Check open teammate PRs and the project board, pick up the next ready issue, and branch off main."*
-   - The agent runs `gh pr list --state open --json number,title,author,headRefName,files` first so you don't collide on the same files, claims an unassigned issue (`gh issue edit <n> --add-assignee @me`), and cuts `<type>/<issue>-<slug>`.
-2. **Build & verify (`poteto-mode`):**
-   - Run `/poteto-mode` (or ask your agent to follow `poteto-mode` + the matching playbook: `feature`, `bug-fix`, `refactoring`).
-   - Run real tests/verification after the final edit.
-3. **Open a board-linked PR (`team-workflow` ship):**
-   - Push the branch and open a PR containing `Closes #<issue>`, `## Why`, `## What changed`, `## Proof`, and `## Reviewer notes`.
-   - Request your teammate as reviewer (`gh pr edit --add-reviewer <teammate>`).
-4. **Review & merge (`team-workflow` review):**
-   - Your teammate's agent inspects the PR (`gh pr checkout <n>`, runs tests locally, posts `gh pr review`).
-   - Merge with `gh pr merge <n> --squash --delete-branch`, then switch back to `main` and pull.
+- [ ] **Before starting:** Check current Linear assignees and open GitHub PRs. If shared files or interfaces overlap, agree who goes first or split the work before editing. Claim one issue, agree how to verify it, and branch from the current default branch.
+- [ ] **Before review:** Keep the PR to one focused change, link the Linear issue, and include the tests run after the final edit and their results. Request your teammate's review and confirm the issue is In Review.
+- [ ] **Before merging:** Confirm your teammate approved the current change, blocking feedback is resolved, and CI is green. Review each other's small PRs promptly so branches don't sit open.
+- [ ] **After merging:** Confirm the completed issue is Done in Linear. Keep partial work open. Delete the merged branch and sync your default branch.
+
+This checklist draws on [GitHub Flow](https://docs.github.com/en/get-started/using-github/github-flow), [Google's guidance on small changes](https://google.github.io/eng-practices/review/developer/small-cls.html), and [DORA's guidance on short-lived branches and fast checks](https://dora.dev/capabilities/trunk-based-development/).
 
 ---
 

@@ -4,7 +4,7 @@ A **model- and harness-agnostic** workflow framework for **multi-developer team 
 
 > *"if you want to go fast, go deep first. pstack helps you write less, but higher quality code — rigorous agent workflows you can parallelize with confidence."*
 
-This repository (`parthmule28/pstack`) is a standalone fork seeded from `cursor/plugins/pstack` (`v0.15.51`) with **no automatic syncing against upstream** (see [UPSTREAM.md](./UPSTREAM.md)). It packages pstack for **Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, and **Gemini CLI**, alongside playbooks and templates for collaborating via **GitHub Project boards and Pull Requests**.
+This repository (`parthmule28/pstack`) is a standalone fork seeded from `cursor/plugins/pstack` (`v0.15.51`) with **no automatic syncing against upstream** (see [UPSTREAM.md](./UPSTREAM.md)). It packages pstack for **Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, and **Gemini CLI**, alongside playbooks and templates for collaborating with **Linear and GitHub pull requests**.
 
 ---
 
@@ -59,7 +59,7 @@ Setting a role to `inherit-parent` runs it on your active session model, keeping
 
 ---
 
-## Multi-Developer Project Board + PR Workflow
+## Two-developer workflow
 
 See [docs/TEAM_WORKFLOW.md](./docs/TEAM_WORKFLOW.md) for the full two-developer setup.
 
@@ -69,11 +69,7 @@ Scaffold a shared project repository in one command:
 ./bin/pstack init-project /path/to/your-project --repo owner/project --teammate friend-handle
 ```
 
-Then use `/poteto-mode` with the **Team board PR** playbook ([skills/poteto-mode/playbooks/team-board-pr.md](./skills/poteto-mode/playbooks/team-board-pr.md)) or the **team-workflow** skill ([skills/team-workflow/SKILL.md](./skills/team-workflow/SKILL.md)) to:
-- Check open teammate PRs before touching files
-- Claim ready issues on the GitHub Project board
-- Build & verify with pstack principles and TDD/verification skills
-- Ship `Closes #<issue>` PRs with proof and review teammates' PRs via `gh`
+Connect [Linear MCP](https://linear.app/docs/mcp) and set `linearProject` in `.pstack/team.json`. Use the [team-workflow skill](./skills/team-workflow/SKILL.md) or the [Team board PR playbook](./skills/poteto-mode/playbooks/team-board-pr.md) to check active Linear issues and open GitHub PRs, claim one task, then ship a linked PR with test results, teammate approval, and green CI.
 
 ---
 
