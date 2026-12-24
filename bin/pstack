@@ -110,6 +110,12 @@ def main():
         parser.error("Choose an existing project directory.")
     if args.remote and args.action != "status":
         parser.error("--remote applies to status only.")
+    if (project and args.harness != "opencode" and args.action != "uninstall"
+            and not ROOT.is_relative_to(project)):
+        parser.error(
+            "Antigravity needs the checkout inside the project for a workspace plugin. "
+            "Use a user install, a checkout in .pstack/repo, or --harness opencode."
+        )
     if args.action == "update":
         if args.dry_run:
             parser.error("Use status to check the installation before updating.")
