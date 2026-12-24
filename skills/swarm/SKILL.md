@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## Start
 
-Open a todolist with one entry per phase before launching anything.
+Track the phases as steps before launching anything.
 
 1. Frame
 2. Fan out
@@ -26,7 +26,7 @@ Open a todolist with one entry per phase before launching anything.
 
 Launch independent workers with the active tool's subagent interface. Isolate writes in separate working trees. Use read-only access for research and review.
 
-When a worker must start from a non-default pushed branch, pass `cloud_base_branch`.
+When a worker must start from a particular commit, create its worktree there and name the SHA in its brief.
 
 Every brief stands alone. Include the goal, scope, exact slice or race arm, how to verify, and what to report. Reports use `PASS`, `ISSUES`, or `BLOCKED` with evidence. A worker that can prove a defect reports `ISSUES` and lists every issue it can prove, not only the first.
 

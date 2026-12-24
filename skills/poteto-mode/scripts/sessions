@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Find recent OpenCode and Antigravity sessions that used a directory. Read-only.
+"""Read this machine's OpenCode and Antigravity sessions. Never writes.
 
-Prints "PATH<TAB>DATE SESSION" for the newest session that used each path. Fails
-when either tool's sessions cannot be read, so no output never means "unused"
-unless the exit status is 0.
+  sessions list            sessions started in this repository, newest first
+  sessions show [SESSION]  one session as text, by default the current one
+  sessions used PATH...    the newest session that used each directory
+
+Fails when either tool's sessions cannot be read, so an empty result means there
+were none only when the exit status is 0.
 """
 
 import argparse
+from collections import namedtuple
 from datetime import date
 from heapq import merge
+from itertools import takewhile
 import json
 import os
 from pathlib import Path
@@ -16,57 +21,95 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import time
 from urllib.parse import quote, unquote, urlsplit
 
 
-# Both readers yield (updated, session, directories, tool inputs), newest first.
-# Tool output is left out: printing `git worktree list` is not using a worktree.
+# `events` is a function because reading a session costs more than finding it. It
+# yields ("user" | "assistant" | "failed", text) and ("tool", [name, input]).
+Session = namedtuple("Session", "updated id title directories child events")
 
-def opencode_sessions(since):
+
+def opencode(*args):
+    try:
+        return json.loads(subprocess.check_output(["opencode", *args], text=True, timeout=60))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit(f"Cannot read OpenCode sessions: {error} If this is a sandbox, run it outside.")
+
+
+def opencode_sessions():
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "opencode"
     if not shutil.which("opencode") and not data.exists():
         return
-
-    def call(*args):
-        return json.loads(subprocess.check_output(["opencode", *args], text=True))
-
     query = "limit=100"
     while query:
-        page = call("api", "get", f"/api/session?{query}")
+        page = opencode("api", "get", f"/api/session?{query}")
         for row in page["data"]:
-            updated = row["time"]["updated"] / 1000
-            if updated < since:
-                return
-            yield updated, f"opencode:{row['id']}", [row["location"]["directory"]], [
-                part["state"]["input"]
-                for message in call("session", "export", row["id"])["messages"]
-                if message["type"] == "assistant"
-                for part in message["content"] if part["type"] == "tool"
-            ]
+            yield Session(
+                row["time"]["updated"] / 1000, f"opencode:{row['id']}", row.get("title"),
+                [row["location"]["directory"]], bool(row.get("parentID")),
+                lambda session=row["id"]: opencode_events(session))
         cursor = page["cursor"].get("next")
         query = cursor and f"limit=100&cursor={quote(cursor)}"
 
 
-def antigravity_sessions(since):
-    logs = (Path.home() / ".gemini").glob("*/brain/*/.system_generated/logs/transcript_full.jsonl")
-    for updated, log in sorted(((log.stat().st_mtime, log) for log in logs), reverse=True):
-        if updated < since:
-            return
+def opencode_events(session):
+    for message in opencode("session", "export", session)["messages"]:
+        if message["type"] == "user":
+            yield "user", message["text"]
+        for part in message["content"] if message["type"] == "assistant" else []:
+            if part["type"] == "text":
+                yield "assistant", part["text"]
+            elif part["type"] == "tool":
+                state = part["state"]
+                yield "tool", [part["name"], state["input"]]
+                if state["status"] == "error":
+                    yield "failed", state["error"]["message"]
+                elif (state.get("metadata") or {}).get("exit"):
+                    yield "failed", text([item.get("text", "") for item in state["content"]])
+
+
+def antigravity_logs(session="*"):
+    return (Path.home() / ".gemini").glob(f"*/brain/{session}/.system_generated/logs/transcript_full.jsonl")
+
+
+def antigravity_sessions():
+    for updated, log in sorted(((log.stat().st_mtime, log) for log in antigravity_logs()), reverse=True):
         session = log.parents[2]
         summaries = session.parents[1] / "conversation_summaries.db"
         db = sqlite3.connect(f"{summaries.as_uri()}?mode=ro", uri=True)
-        row = db.execute(
-            "select workspace_uris from conversation_summaries where conversation_id = ?",
-            (session.name,)).fetchone()
+        title, uris, parent = db.execute(
+            "select title, workspace_uris, parent_conversation_id"
+            " from conversation_summaries where conversation_id = ?", (session.name,),
+        ).fetchone() or ("", "[]", "")
         db.close()
-        yield updated, f"antigravity:{session.name}", [
-            unquote(urlsplit(uri).path) for uri in json.loads(row[0] if row else "[]")
-        ], [
-            call["args"]
-            for line in log.read_text().splitlines()
-            for call in json.loads(line).get("tool_calls") or []
-        ]
+        yield Session(
+            updated, f"antigravity:{session.name}", title,
+            [unquote(urlsplit(uri).path) for uri in json.loads(uris)], bool(parent),
+            lambda log=log: antigravity_events(log))
+
+
+def antigravity_events(log):
+    with log.open() as steps:
+        for step in map(json.loads, steps):
+            if step["type"] == "USER_INPUT":
+                request = re.search(r"<USER_REQUEST>(.*?)</USER_REQUEST>", step["content"], re.DOTALL)
+                yield "user", request[1].strip() if request else step["content"]
+            elif step["type"] == "PLANNER_RESPONSE":
+                if step.get("content"):
+                    yield "assistant", step["content"]
+                for call in step.get("tool_calls") or []:
+                    yield "tool", [call["name"], call["args"]]
+            elif step.get("exit_code") or step["status"] in ("ERROR", "INVALID"):
+                yield "failed", step.get("content", "")
+
+
+def recent(days):
+    since = time.time() - days * 86400
+    newest_first = merge(
+        opencode_sessions(), antigravity_sessions(), key=lambda session: session.updated, reverse=True)
+    return takewhile(lambda session: session.updated >= since, newest_first)
 
 
 def text(value):
@@ -75,29 +118,67 @@ def text(value):
     return "\n".join(map(text, value)) if isinstance(value, list) else str(value)
 
 
-def used(path, directories, inputs):
-    names = [path, path.replace(str(Path.home()), "~", 1)]
-    names += [os.path.relpath(path, directory) for directory in directories]
-    # Whole names only: /work/app is neither /work/app-2 nor /work/app.old.
-    names = "|".join(map(re.escape, names))
-    return re.search(rf"(?<![\w-])({names})(?![\w-]|\.\w)", text([directories, inputs]))
+def list_here(days):
+    # Other projects' sessions stay unread and unlisted: they are private to them.
+    worktrees = subprocess.run(["git", "worktree", "list", "--porcelain"], capture_output=True, text=True)
+    roots = re.findall(r"^worktree (.+)$", worktrees.stdout, re.MULTILINE) or [os.getcwd()]
+    for session in recent(days):
+        if not session.child and any(
+                Path(directory).is_relative_to(root) for directory in session.directories for root in roots):
+            print(date.fromtimestamp(session.updated), session.id, session.title, sep="\t")
+
+
+def show(name):
+    tool, _, session = name.partition(":")
+    logs = [] if tool == "opencode" else list(antigravity_logs(session))
+    if tool != "opencode" and not logs:
+        sys.exit(f"No session named {name}. Use a name from `sessions list`.")
+    print(f"# {name}")
+    for kind, value in antigravity_events(logs[0]) if logs else opencode_events(session):
+        if kind == "tool":
+            print(f"> {value[0]} {json.dumps(value[1], ensure_ascii=False)[:300]}")
+        elif kind == "failed":
+            print(f"! {' '.join(value.split())[-300:]}")
+        else:
+            print(f"\n## {kind}\n{value}\n")
+
+
+def last_used(paths, days):
+    for session in recent(days):
+        # Tool output is left out: printing `git worktree list` is not using a worktree.
+        inputs = text([session.directories, [value for kind, value in session.events() if kind == "tool"]])
+        for path in list(paths):
+            names = [path, path.replace(str(Path.home()), "~", 1)]
+            names += [os.path.relpath(path, directory) for directory in session.directories]
+            # Whole names only: /work/app is neither /work/app-2 nor /work/app.old.
+            if re.search(rf"(?<![\w-])({'|'.join(map(re.escape, names))})(?![\w-]|\.\w)", inputs):
+                print(path, f"{date.fromtimestamp(session.updated)} {session.id}", sep="\t")
+                paths.remove(path)
+        if not paths:
+            return
 
 
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--days", type=int, default=4, help="how far back to look (default 4)")
-    parser.add_argument("paths", nargs="+", metavar="PATH", help="absolute directory")
+    actions = parser.add_subparsers(dest="action", required=True, metavar="{list,show,used}")
+    listing, showing, using = map(actions.add_parser, ("list", "show", "used"))
+    listing.add_argument("--days", type=int, default=28, help="how far back to look (default 28)")
+    using.add_argument("--days", type=int, default=4, help="how far back to look (default 4)")
+    using.add_argument("paths", nargs="+", metavar="PATH", help="absolute directory")
+    showing.add_argument("session", nargs="?", metavar="SESSION", help="a name from `sessions list`")
     args = parser.parse_args()
-    since = time.time() - args.days * 86400
-    remaining = list(args.paths)
-    for updated, session, directories, inputs in merge(
-            opencode_sessions(since), antigravity_sessions(since), key=lambda row: row[0], reverse=True):
-        for path in [path for path in remaining if used(path, directories, inputs)]:
-            print(path, f"{date.fromtimestamp(updated)} {session}", sep="\t")
-            remaining.remove(path)
-        if not remaining:
-            break
+    if args.action == "list":
+        list_here(args.days)
+    elif args.action == "used":
+        last_used(args.paths, args.days)
+    else:
+        current = [f"{tool}:{os.environ[name]}" for tool, name in (
+            ("opencode", "OPENCODE_SESSION_ID"), ("antigravity", "ANTIGRAVITY_CONVERSATION_ID"),
+        ) if os.environ.get(name)]
+        if not args.session and len(current) != 1:
+            showing.error("cannot tell which session is current; name one from `sessions list`")
+        show(args.session or current[0])
 
 
 if __name__ == "__main__":
