@@ -64,4 +64,4 @@ Antigravity has no Cursor Automations, Bugbot, Cursor cloud agents, or Cursor bu
 | Cursor Automations: routines, `update_state` routine calls, `api2.cursor.sh/automations` webhooks, routine wakes, and `SendToUser` secret requests | Skip with the line above. |
 | Bugbot | GitHub PR comments from bots are ordinary PR review threads; inspect and triage them using `gh`. Skip steps that start, wait for, or configure Bugbot itself. |
 | Cursor cloud agents | `environment: "cloud"` maps to `Workspace: "branch"` or `"share"`. Skip dashboard/remote-machine steps specific to Cursor Cloud. |
-| A built-in PR tool | Use `gh` (`gh pr create`, `gh pr view`, `gh pr checks`, `gh pr merge`, `gh issue ...`). That is not a skip, so write no skip line. |
+| A built-in PR tool | Use `gh pr view`, `gh pr checks` and, when authorized, `gh pr create`. Leave merging to the developer. |

@@ -62,4 +62,4 @@ OpenCode has no Cursor Automations, Bugbot, Cursor cloud agents, or Cursor built
 | Cursor Automations: routines, `update_state` routine calls, `api2.cursor.sh/automations` webhooks, routine wakes, and `SendToUser` secret requests | Skip with the line above. |
 | Bugbot | Triage PR review comments with `gh`; skip steps that start or configure Bugbot itself. |
 | Cursor cloud agents | Map `environment: "cloud"` to a git worktree/branch; skip Cursor Cloud dashboard steps. |
-| A built-in PR tool | Use `gh` CLI (`gh pr create`, `gh pr view`, `gh pr checks`, `gh pr merge`, `gh issue ...`). |
+| A built-in PR tool | Use `gh pr view`, `gh pr checks` and, when authorized, `gh pr create`. Leave merging to the developer. |
