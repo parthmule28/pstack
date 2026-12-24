@@ -6,4 +6,4 @@ disable-model-invocation: true
 
 # Exhaust the Design Space
 
-It also applies to product design decisions where user experience depends on feel, not logic.
+For an unfamiliar interaction or architecture, prototype two or three plausible approaches on the same example. Compare the results before recommending one. Leave subjective product choices to the user.

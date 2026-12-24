@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Guard the Context Window
 
+Filter large outputs before loading them. Keep evidence relevant to the current decision. For delegated research, ask for a short finding with source locations.
+
 **Why:** Context overflow degrades reasoning quality, creates compression artifacts, and halts progress.
 
 **Pattern:**

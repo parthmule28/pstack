@@ -6,6 +6,7 @@ disable-model-invocation: true
 
 # Migrate Callers Then Delete Legacy APIs
 
+- Migrate all callers and remove the old internal API in the same change.
 - Update tests to assert the new contract, and delete tests that only protect pre-refactor implementation details
 
 **When this applies:**

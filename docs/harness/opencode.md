@@ -9,7 +9,7 @@ pstack skills use Cursor names. In OpenCode (v2+), read this file once per sessi
 | `Task` | `subagent` tool (`agent: "general"`, `agent: "explore"`, `agent: "poteto-agent"`, `agent: "comment-sicko"`). In OpenCode v1, use `task`. |
 | `AskQuestion` | `question` tool in interactive TUI sessions; ask concisely in plain text in headless `opencode run`. |
 | Open a todolist, or copy steps into the todolist tool | OpenCode v2 has no built-in todo tool (v1 used `todowrite`). Track steps in a markdown checklist in your reply or the session plan file. |
-| Run another pstack skill (`/name` or "the **name** skill") | Use OpenCode's native `skill` tool with the bare skill name (e.g., `poteto-mode`, `team-workflow`, `tdd`), or `read` `~/.local/share/pstack/opencode/skills/<name>/SKILL.md`. |
+| Run another pstack skill (`/name` or "the **name** skill") | Use OpenCode's native `skill` tool with the bare skill name (e.g., `poteto-mode`, `tdd`), or `read` `~/.local/share/pstack/opencode/skills/<name>/SKILL.md`. |
 | `Grep`, `Glob` | `grep` and `glob` tools; use `shell` for commands and `read`, `write`, `edit`, `patch` for file operations. |
 
 ## Subagent fields
