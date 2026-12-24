@@ -44,6 +44,18 @@ Start a substantial feature with its goal, the decision still open and a check t
 
 In the checkout that owns the old links, **before updating**, check `bin/pstack status`, then run the old `bin/pstack uninstall --harness all` to remove its registered installs. This also removes the old Claude Code skill links that OpenCode discovers automatically. Preserve any project paths you want to reinstall. Fast-forward the checkout to the new version, then run `bin/pstack install`. Existing model choices stay in place.
 
+### Install in one project
+
+Antigravity CLI 1.6.4 ignored a workspace plugin linked outside the workspace. For both tools, use a checkout inside the project. From the project root:
+
+```sh
+git clone https://github.com/parthmule28/pstack.git .pstack/repo
+.pstack/repo/bin/pstack install --scope project --project "$PWD" --dry-run
+.pstack/repo/bin/pstack install --scope project --project "$PWD"
+```
+
+Review the paths in the preview first. Keep `.pstack/repo` and machine-specific registrations out of commits. For custom agents, Antigravity also requires a trusted workspace. The installer leaves trust settings to you. Check `agy agents` in that project. OpenCode alone can use an outside checkout with `--harness opencode`.
+
 ## Updates and development
 
 - `bin/pstack status` checks local links and command files. Add `--remote` to compare the checkout's commit with `origin/main`.

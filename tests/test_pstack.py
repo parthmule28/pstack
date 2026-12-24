@@ -98,16 +98,47 @@ class PstackTestCase(unittest.TestCase):
         self.cli("uninstall")
         self.assertTrue(self.ag.is_symlink())
 
-    def test_project_install_and_preview_leave_global_settings_alone(self):
+    def test_project_install_rejects_invisible_external_plugin_before_writing(self):
         args = ("--scope", "project", "--project", str(self.project))
-        self.cli("install", *args, "--dry-run")
+        self.assertIn("inside the project", self.cli("install", *args, success=False))
         self.assertEqual(list(self.project.iterdir()), [])
-        self.cli("install", *args)
+        self.cli("install", *args, "--harness", "opencode")
         self.assertTrue((self.project / ".opencode/skills/pstack").samefile(ROOT / "skills"))
-        self.assertTrue((self.project / ".agents/plugins/pstack").samefile(ROOT))
+        self.cli("uninstall", *args, "--harness", "opencode")
+
+    def nested_checkout(self):
+        source = self.project / ".pstack/repo"
+        for folder in ("bin", "agents", "rules"):
+            shutil.copytree(ROOT / folder, source / folder)
+        shutil.copytree(ROOT / "skills/recall", source / "skills/recall")
+        shutil.copy2(ROOT / "plugin.json", source)
+        return source
+
+    def test_project_install_and_preview_leave_global_settings_alone(self):
+        source = self.nested_checkout()
+        args = ("--scope", "project", "--project", str(self.project))
+        self.cli("install", *args, "--dry-run", root=source)
+        self.assertEqual(list(self.project.iterdir()), [self.project / ".pstack"])
+        self.cli("install", *args, root=source)
+        self.assertTrue((self.project / ".opencode/skills/pstack").samefile(source / "skills"))
+        self.assertTrue((self.project / ".agents/plugins/pstack").samefile(source))
         self.assertFalse(self.oc.exists())
         self.assertFalse(self.ag.exists())
-        self.cli("uninstall", *args)
+        self.cli("uninstall", *args, root=source)
+        self.assertFalse(os.path.lexists(self.project / ".agents/plugins/pstack"))
+
+    @unittest.skipUnless(shutil.which("agy"), "requires Antigravity CLI")
+    def test_antigravity_discovers_a_trusted_workspace_plugin(self):
+        source = self.nested_checkout()
+        settings = self.home / ".gemini/antigravity-cli/settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"trustedWorkspaces": [str(self.project)]}))
+        self.cli("install", "--scope", "project", "--project", str(self.project), root=source)
+        agents = subprocess.check_output(
+            ["agy", "agents"], cwd=self.project, env=self.env, text=True, timeout=30,
+        ).splitlines()
+        self.assertIn("poteto-agent", agents)
+        self.assertIn("comment-sicko", agents)
 
     def test_remote_drift_and_fast_forward_without_switching_development_branches(self):
         def git(cwd, *args):
