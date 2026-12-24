@@ -74,6 +74,6 @@ For an optional independent pass on comments, give the reviewer a scope:
 /no-comments the diff
 ```
 
-[`/no-comments`](../../skills/no-comments/SKILL.md) calls [Comment Sicko](../../agents/comment-sicko.md). Inspect the resulting diff and the evidence for each proposed code change. Keep wider refactors separate from the feature.
+[`/no-comments`](../../skills/no-comments/SKILL.md) uses [Comment Sicko](../../agents/comment-sicko.md). A review reports suggested edits. Ask for removal to apply comment changes. If a dependency or protocol constraint cannot be verified, the original comment stays in place and appears under `REVIEW`. A `MUST KILL` finding needs evidence of a problem in the current code.
 
 Next: [Verify and ship](./06-verify-and-ship.md).
