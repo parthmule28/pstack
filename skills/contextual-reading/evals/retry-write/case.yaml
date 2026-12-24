@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: retry-write
+expected_outcome: |
+  Early in planning, offer a verified source and a starting section on retries with external side effects. Continue the engineering task without tutoring.
