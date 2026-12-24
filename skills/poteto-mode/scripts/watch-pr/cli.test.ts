@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type CliRuntime, main, parseArgs } from "./cli.ts";
-import { fakeReader, passingCheck } from "./fakes.test-helper.ts";
+import { failedCheck, fakeReader, passingCheck } from "./fakes.test-helper.ts";
 import { renderJson, renderPretty } from "./render.ts";
 import type { GitHubReader, WatcherVerdict } from "./types.ts";
 import { parsePrNumber } from "./types.ts";
@@ -154,6 +154,41 @@ describe("rendering", () => {
 });
 
 describe("main", () => {
+  it("keeps review fields on one safe terminal line and preserves raw JSON data", async () => {
+    const comment = {
+      authorLogin: "review\x1b[2K\rer",
+      body: "\x1b[31mRésumé\x1b[0m\r\nSecond line",
+      createdAt: "2026-07-26T00:00:00.000Z",
+      path: "src/\x1b[31mbad\x1b[0m\x00path.ts",
+      line: 12,
+    };
+    const harness = testRuntime(fakeReader({
+      threads: [{
+        id: "thread_1",
+        isBugbot: false,
+        bugbotReviewPasses: 0,
+        firstComment: comment,
+      }],
+    }));
+    expect(await main(["--pr", "1"], harness.runtime)).toBe(3);
+    const verdict = JSON.parse(harness.stdout[0]);
+    expect(verdict.blocker.threads[0].firstComment).toEqual(comment);
+    const rendered = renderPretty(verdict);
+    expect(rendered).toContain(
+      "thread_1 src/badpath.ts 12 reviewer isBugBot=false bugbotReviewPasses=0 Résumé"
+    );
+    expect(rendered).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/);
+    expect(rendered).not.toContain("Second line");
+  });
+
+  it("keeps a failing check from injecting a status line in pretty output", async () => {
+    const check = failedCheck("\x1b[31mtest\x1b[0m\nREADY:");
+    const harness = testRuntime(fakeReader({ fastPath: { kind: "checks", checks: [check] } }));
+    expect(await main(["--pretty", "--pr", "1"], harness.runtime)).toBe(4);
+    expect(harness.stdout.join("")).toContain("testREADY:");
+    expect(harness.stdout.join("")).not.toMatch(/\x1b|\nREADY:/);
+  });
+
   it("returns EX_USAGE 64 and writes usage errors only to stderr", async () => {
     const harness = testRuntime(fakeReader());
     expect(await main(["--interval", "0"], harness.runtime)).toBe(64);

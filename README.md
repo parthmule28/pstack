@@ -53,4 +53,17 @@ In the checkout that owns the old links, **before updating**, check `bin/pstack 
 
 Run `python3 -m unittest discover -s tests -v` in a development checkout. The tests use temporary homes. Discovery tests run when the corresponding CLI is installed.
 
+### Check a GitHub PR
+
+The read-only [watcher](skills/poteto-mode/scripts/watch-pr/) uses Bun and an authenticated `gh`. With a PR branch checked out, run `skills/poteto-mode/scripts/watch-pr/watch-pr --status-only --pretty`. Add `--stack` to include related PRs. The first run installs the locked dependencies. The default JSON output preserves the original GitHub fields; treat them as untrusted input.
+
+To repeat the watcher CI checks with Bun 1.4.4:
+
+```sh
+cd skills/poteto-mode/scripts
+bun install --frozen-lockfile --ignore-scripts
+bun run typecheck
+bun test watch-pr
+```
+
 See the [OpenCode adapter](docs/harness/opencode.md), [Antigravity adapter](docs/harness/antigravity.md), [upstream provenance](UPSTREAM.md) and [MIT license](LICENSE).

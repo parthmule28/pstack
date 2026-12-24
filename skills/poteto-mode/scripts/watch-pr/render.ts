@@ -1,6 +1,10 @@
+import { stripVTControlCharacters } from "node:util";
 import type * as T from "./types.ts";
 export const renderJson = (verdict: T.WatcherVerdict): string =>
   `${JSON.stringify(verdict)}\n`;
+function terminalField(value: string): string {
+  return stripVTControlCharacters(value).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, "");
+}
 function ciCell(row: T.PrSnapshot): string {
   if (row.kind !== "open") return "\u2014";
   const was = row.ci.hadPreviousPassingCi ? ", was ✅" : "";
@@ -45,7 +49,7 @@ function mergeCell(row: T.PrSnapshot): string {
 export function renderStatusTable(rows: T.NonEmpty<T.PrSnapshot>): string {
   const lines = ["| PR | CI | Review | Merge |", "| --- | --- | --- | --- |"];
   for (const row of rows) {
-    const url = `https://github.com/${row.context.owner}/${row.context.repo}/pull/${row.context.number}`;
+    const url = `https://github.com/${terminalField(row.context.owner)}/${terminalField(row.context.repo)}/pull/${row.context.number}`;
     lines.push(
       `| [#${row.context.number}](${url}) | ${ciCell(row)} | ${reviewCell(row)} | ${mergeCell(row)} |`
     );
@@ -55,13 +59,13 @@ export function renderStatusTable(rows: T.NonEmpty<T.PrSnapshot>): string {
 function threadLine(thread: T.ReviewThread): string {
   const comment = thread.firstComment;
   return [
-    thread.id,
-    comment?.path ?? "None",
+    terminalField(thread.id),
+    terminalField(comment?.path ?? "None"),
     comment?.line ?? "None",
-    comment?.authorLogin ?? "None",
+    terminalField(comment?.authorLogin ?? "None"),
     `isBugBot=${thread.isBugbot}`,
     `bugbotReviewPasses=${thread.bugbotReviewPasses}`,
-    (comment?.body ?? "").split(/\r?\n/, 1)[0]?.slice(0, 180) ?? "",
+    terminalField(comment?.body.split(/\r?\n/, 1)[0] ?? "").slice(0, 180),
   ].join(" ");
 }
 type StatusQueryBlocker = {
@@ -90,7 +94,9 @@ function renderBlocker(blocker: T.MergeBlocker | StatusQueryBlocker): string {
       const failed = blocker.ci.kind === "ci-failing" ? blocker.ci.failed : [];
       const details = failed.map(
         (check) =>
-          `${check.name} ${check.reportedState} ${check.description} ${check.link}`
+          [check.name, check.reportedState, check.description, check.link]
+            .map(terminalField)
+            .join(" ")
       );
       if (blocker.ci.kind === "ci-github-rejected")
         details.push(
@@ -121,7 +127,7 @@ function renderBlocker(blocker: T.MergeBlocker | StatusQueryBlocker): string {
       return [
         "BLOCKER: status-query",
         `failures=${blocker.failures}`,
-        `detail=${blocker.failure.detail}`,
+        `detail=${terminalField(blocker.failure.detail)}`,
         "action=verify current PR context, GitHub authentication, and API availability, then rearm",
       ].join("\n");
     default: {
@@ -143,7 +149,7 @@ export function renderPretty(verdict: T.WatcherVerdict): string {
     case "ADVANCE":
       return `ADVANCE: merged #${verdict.merged.number}; next=#${verdict.frontier.number}; remaining=${verdict.remaining}\n`;
     case "RETRY":
-      return `RETRY: GitHub status query failed; retrying in ${verdict.retryInSeconds}s\ndetail=${verdict.failure.detail}\n`;
+      return `RETRY: GitHub status query failed; retrying in ${verdict.retryInSeconds}s\ndetail=${terminalField(verdict.failure.detail)}\n`;
     case "BLOCKER":
       return `${renderBlocker(verdict.blocker)}\n`;
     case "READY": {
