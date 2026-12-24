@@ -22,6 +22,12 @@ The shared rules ask the primary agent to offer [contextual reading](skills/cont
 
 Suggestions depend on the model and web access. A missing or unverifiable source should produce no suggestion. Project code and private identifiers stay out of search queries.
 
+### Planning and handoff
+
+Start a substantial feature with its goal, the decision still open and a check that would demonstrate success. Keep one current record in the project's existing planning system. For a project without one, use a short `docs/changes/<feature>.md` note. See [the shared install example](docs/changes/shared-install.md).
+
+`/recall` compares the record with the checkout, tests and PR history. It also understands existing OpenSpec changes. Use [the planning playbook](skills/poteto-mode/playbooks/multi-phase-plan.md) for work that spans features. Small fixes can use the commit and regression test alone.
+
 ### Migrating from generated bundles
 
 In the checkout that owns the old links, **before updating**, check `bin/pstack status`, then run the old `bin/pstack uninstall --harness all` to remove its registered installs. This also removes the old Claude Code skill links that OpenCode discovers automatically. Preserve any project paths you want to reinstall. Fast-forward the checkout to the new version, then run `bin/pstack install`. Existing model choices stay in place.
