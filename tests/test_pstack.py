@@ -197,7 +197,7 @@ class PstackTestCase(unittest.TestCase):
             r"|cloud_base_branch|agent-transcripts|create-skill\b|\bBugbot\b|\borigin pr\b")
         for folder in ("skills", "agents", "rules", "docs"):
             for source in (ROOT / folder).rglob("*.md"):
-                if "make-bot-ui" not in source.parts and "node_modules" not in source.parts:
+                if "node_modules" not in source.parts:
                     with self.subTest(source=source.relative_to(ROOT)):
                         self.assertEqual(cursor_only.findall(source.read_text()), [])
 

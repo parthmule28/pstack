@@ -24,5 +24,3 @@ Subagents use the session's model unless their role has an override. `inherit-pa
 | Skills | `.agents/skills/`, which Antigravity also loads, or `.opencode/skills/` | `~/.agents/skills/` or `~/.config/opencode/skills/` |
 | Instructions | `AGENTS.md` | `~/.config/opencode/AGENTS.md` |
 | Model overrides | `.pstack/models.md` | `~/.config/pstack/models.md` |
-
-`make-bot-ui` and `automations/benny` need Cursor services and don't run here.

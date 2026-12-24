@@ -38,4 +38,4 @@ Upstream skills are written for Cursor. Port the idea, and describe the action r
 | `pstack-models.mdc`, vendor model names | Role names from [`setup-pstack`](skills/setup-pstack/SKILL.md) |
 | Bugbot | Review bots in general |
 | Origin CLI, Graphite | `gh` |
-| Cursor Automations, Grok Bot | Not ported |
+| Cursor Automations and Grok Bot, including `benny` and `make-bot-ui` | Not ported |
