@@ -1,11 +1,10 @@
-# pstack Portable Model Configuration Example
+# pstack model overrides
 #
 # Copy to your harness's model config path (or run /setup-pstack):
 #   - Antigravity:            ~/.gemini/config/pstack-models.md
-#   - Claude Code:            ~/.claude/rules/pstack-models.md
-#   - Codex / OpenCode / Gemini CLI: ~/.config/pstack/models.md
+#   - OpenCode:               ~/.config/pstack/models.md
 #
-# Abstract tiers (recommended for cross-harness / cross-model teams):
+# Abstract tiers:
 #   frontier-code      -> your strongest coding model (or inherit-parent)
 #   frontier-judgment  -> your strongest reasoning/review model (or inherit-parent)
 #   fast-worker        -> fast/cheap model for mechanical edits or checks
