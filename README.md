@@ -30,7 +30,7 @@ The default is one implementation agent. Ask for parallel research or a separate
 
 ### Reading while building
 
-The shared rules ask the primary agent to offer [contextual reading](skills/contextual-reading/SKILL.md) during an engineering decision. It can surface a concept, the open choice, a verified link and a starting section without a command. Routine edits stay quiet. Say “I know this” or “skip reading for this task” to steer the session. There is no persistent knowledge profile.
+The shared rules ask the primary agent to offer [contextual reading](skills/contextual-reading/SKILL.md) during an engineering decision. It names a concept, the open choice, a verified link and a starting section without a command. Look for it inside a question about the choice, at the top of a plan, or at the end of the reply when the agent chose alone. Routine edits stay quiet. Say “I know this” or “skip reading for this task” to steer the session. There is no persistent knowledge profile.
 
 Suggestions depend on the model and web access. A missing or unverifiable source should produce no suggestion. Project code and private identifiers stay out of search queries.
 

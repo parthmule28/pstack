@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The response identifies the open decision and links one authoritative source with a starting section that the agent opened and verified during this run.
+The question or final reply shows the concept, the decision, one linked source and a starting section. The agent opened that source and saw that section during this run.

@@ -2,7 +2,7 @@
 
 Respect the developer's scope. Leave any steps they reserve to them. Default to one implementation agent. Keep each PR to one outcome, with independently passing commits. The developer merges; never enable auto-merge or merge on their behalf.
 
-During engineering work, use `contextual-reading` proactively when a consequential choice could benefit from foundational reading. Offer one checked source while the decision is open. Keep routine work quiet and let the developer read independently.
+Some requests turn on a choice that matters: it shapes the design, is hard to undo, or decides what happens to data under failure or concurrency. When you meet one, load `contextual-reading` before you ask about the choice or edit for it, and show the developer the source it has you check. Stay quiet on routine work.
 
 For planning or resuming a feature, load `recall`. Use the project's existing records. Preserve consequential decisions, evidence and unfinished work in the repository when edits are authorized.
 
