@@ -40,7 +40,7 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 
 Shared instructions cover project handoff, developer ownership and contextual reading even outside a slash command. The [README](../../README.md) and [guide page 1](../../docs/guide/01-setup.md) have the details.
 
-If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Rerun `/setup-pstack` and pick a smaller budget or cheaper models. A role set to `auto` or `inherit-parent` runs on the chat's model, which saves tokens when the chat runs on Auto or a cheaper model. A shorter panel list runs fewer subagents, one for each entry. Save `/poteto-mode` for work that needs rigor.
+If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Rerun `/setup-pstack` and pick a smaller budget or cheaper models. A role set to `inherit-parent` (`inherit` in Antigravity) runs on the session's model, which saves tokens when that model is cheap. A shorter panel list runs fewer subagents, one for each entry. Save `/poteto-mode` for work that needs rigor.
 
 Use the [OpenCode](../../docs/harness/opencode.md) or [Antigravity](../../docs/harness/antigravity.md) adapter for tool names and paths.
 

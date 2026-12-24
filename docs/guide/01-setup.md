@@ -1,6 +1,6 @@
 # Set up pstack
 
-Follow the [installation and migration instructions](../../README.md#install) in this fork. Choose [OpenCode](../harness/opencode.md) or [Antigravity](../harness/antigravity.md) for tool-specific instructions. The upstream guide uses Cursor terminology.
+Follow the [installation and migration instructions](../../README.md#install) in this fork. Choose [OpenCode](../harness/opencode.md) or [Antigravity](../harness/antigravity.md) for how the skills map to your tool.
 
 Use [`/setup-pstack`](../../skills/setup-pstack/SKILL.md) to choose role overrides. Without overrides agents inherit the active model.
 

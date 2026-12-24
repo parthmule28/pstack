@@ -190,6 +190,17 @@ class PstackTestCase(unittest.TestCase):
                     self.assertRegex(header, rf"(?m)^name: {re.escape(skill.name)}$")
                     self.assertRegex(header, r"(?m)^description: .+")
 
+    def test_workflows_ask_for_nothing_only_cursor_has(self):
+        # UPSTREAM.md says what to write instead when porting a change.
+        cursor_only = re.compile(
+            r"\.cursor\b|\bCursor's\b|AskQuestion|subagent_type|generalPurpose|run_in_background"
+            r"|cloud_base_branch|agent-transcripts|create-skill\b|\bBugbot\b|\borigin pr\b")
+        for folder in ("skills", "agents", "rules", "docs"):
+            for source in (ROOT / folder).rglob("*.md"):
+                if "make-bot-ui" not in source.parts and "node_modules" not in source.parts:
+                    with self.subTest(source=source.relative_to(ROOT)):
+                        self.assertEqual(cursor_only.findall(source.read_text()), [])
+
     def test_local_workflow_links_resolve(self):
         sources = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]
         sources.extend((ROOT / "skills").glob("*/SKILL.md"))

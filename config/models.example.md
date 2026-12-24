@@ -4,13 +4,8 @@
 #   - Antigravity:            ~/.gemini/config/pstack-models.md
 #   - OpenCode:               ~/.config/pstack/models.md
 #
-# Abstract tiers:
-#   frontier-code      -> your strongest coding model (or inherit-parent)
-#   frontier-judgment  -> your strongest reasoning/review model (or inherit-parent)
-#   fast-worker        -> fast/cheap model for mechanical edits or checks
-#   review-panel       -> comma-separated list of models (or distinct lenses on inherit-parent)
-#
-# Universal safe default: `inherit-parent` runs on whatever model your current session uses.
+# `inherit-parent` runs on whatever model your current session uses (`inherit` in Antigravity).
+# A comma-separated list starts one agent per entry.
 #
 # defaults: 3
 # budget: large (xhigh)
