@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,6 +50,42 @@ class PstackTestCase(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("harness/ is up to date", proc.stdout)
+
+    def test_agent_definitions_work_without_a_model_override(self) -> None:
+        for name in ("poteto-agent", "comment-sicko"):
+            with self.subTest(agent=name):
+                definition = (REPO_ROOT / "agents" / f"{name}.md").read_text()
+                fields = definition.split("---", 2)[1].splitlines()
+                self.assertIn(f"name: {name}", fields)
+                self.assertIn("mode: subagent", fields)
+                self.assertFalse(any(field.startswith("model:") for field in fields))
+
+    @unittest.skipUnless(shutil.which("agy"), "requires Antigravity CLI")
+    def test_antigravity_discovers_both_agents(self) -> None:
+        plugin = self.home / ".gemini/config/plugins/pstack"
+        plugin.parent.mkdir(parents=True)
+        plugin.symlink_to(REPO_ROOT)
+        result = subprocess.run(
+            [shutil.which("agy"), "agents"], cwd=self.project, text=True,
+            env={"HOME": str(self.home), "PATH": os.environ["PATH"]},
+            capture_output=True, timeout=30, check=True,
+        )
+        self.assertIn("comment-sicko", result.stdout.splitlines())
+        self.assertIn("poteto-agent", result.stdout.splitlines())
+
+    @unittest.skipUnless(shutil.which("opencode"), "requires OpenCode CLI")
+    def test_opencode_discovers_both_subagents(self) -> None:
+        config = self.home / ".config/opencode"
+        config.mkdir(parents=True)
+        (config / "agents").symlink_to(REPO_ROOT / "agents")
+        result = subprocess.run(
+            [shutil.which("opencode"), "--standalone", "debug", "agents"],
+            cwd=self.project, text=True, capture_output=True, timeout=30, check=True,
+            env={"HOME": str(self.home), "PATH": os.environ["PATH"]},
+        )
+        agents = {a["id"]: a["mode"] for a in json.loads(result.stdout)}
+        self.assertEqual(agents["poteto-agent"], "subagent")
+        self.assertEqual(agents["comment-sicko"], "subagent")
 
     def test_build_check_catches_drift(self) -> None:
         target = REPO_ROOT / "harness" / "README.md"
