@@ -16,6 +16,12 @@ bin/pstack status --remote
 
 Use `/poteto-mode` in OpenCode or select the `poteto-mode` skill. `/setup-pstack` configures optional [model overrides](config/models.example.md). Check agent discovery with `opencode debug agents` and `agy agents`.
 
+### Reading while building
+
+The shared rules ask the primary agent to offer [contextual reading](skills/contextual-reading/SKILL.md) during an engineering decision. It can surface a concept, the open choice, a verified link and a starting section without a command. Routine edits stay quiet. Say “I know this” or “skip reading for this task” to steer the session. There is no persistent knowledge profile.
+
+Suggestions depend on the model and web access. A missing or unverifiable source should produce no suggestion. Project code and private identifiers stay out of search queries.
+
 ### Migrating from generated bundles
 
 In the checkout that owns the old links, **before updating**, check `bin/pstack status`, then run the old `bin/pstack uninstall --harness all` to remove its registered installs. This also removes the old Claude Code skill links that OpenCode discovers automatically. Preserve any project paths you want to reinstall. Fast-forward the checkout to the new version, then run `bin/pstack install`. Existing model choices stay in place.
