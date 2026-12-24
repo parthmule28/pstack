@@ -58,7 +58,7 @@ prs=$(gh pr list --author "@me" --state all --limit 1000 --json number,state,hea
 
 # Sessions that used a worktree in the last 4 days, as "path<TAB>date session".
 # If the lookup fails, any worktree could be in use, so none may be called safe.
-sessions=$(candidates | tr '\n' '\0' | xargs -0 "$here/sessions" --days 4) || {
+sessions=$(candidates | tr '\n' '\0' | xargs -0 "$here/sessions" used --days 4) || {
 	sessions=unknown
 	echo "warn: could not read agent sessions; every worktree needs a check" >&2
 }
