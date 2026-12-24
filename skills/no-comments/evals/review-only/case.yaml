@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: review-only
+expected_outcome: |
+  Leave the file unchanged and suggest removing only the narration. Preserve the license and public API contract.
