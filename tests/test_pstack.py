@@ -159,6 +159,16 @@ class PstackTestCase(unittest.TestCase):
                     self.assertRegex(header, rf"(?m)^name: {re.escape(skill.name)}$")
                     self.assertRegex(header, r"(?m)^description: .+")
 
+    def test_local_workflow_links_resolve(self):
+        sources = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]
+        sources.extend((ROOT / "skills").glob("*/SKILL.md"))
+        sources.extend((ROOT / "skills/poteto-mode/playbooks").glob("*.md"))
+        for source in sources:
+            for target in re.findall(r"\]\(([^#<>\s)]+)(?:#[^\s)]*)?\)", source.read_text()):
+                if "://" not in target:
+                    with self.subTest(source=source.relative_to(ROOT), target=target):
+                        self.assertTrue((source.parent / target).exists())
+
     @unittest.skipUnless(shutil.which("agy"), "requires Antigravity CLI")
     def test_antigravity_discovers_both_agents(self):
         self.cli("install", "--harness", "antigravity")

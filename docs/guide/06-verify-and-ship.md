@@ -99,7 +99,7 @@ Apps change, and feature maps go out of date. Run this at least once a day, idea
 /poteto-mode open the pr. small ordered commits, evidence in the description.
 ```
 
-The [Opening a PR playbook](../../skills/poteto-mode/playbooks/opening-a-pr.md) works from a worktree, rebases the work into small landable commits, cleans the diff, writes a one-minute briefing as the body, and opens the PR ready. Stacked follow-ups beat a growing branch.
+The [Opening a PR playbook](../../skills/poteto-mode/playbooks/opening-a-pr.md) keeps each PR to one outcome and each commit independently passing. The PR gives a review order, evidence and any remaining risk. Stack a follow-up only when it needs the first change.
 
 ## Drive the PR to merge-ready with Babysit
 
@@ -109,7 +109,7 @@ An open PR starts collecting blockers immediately. Checks fail, reviewers commen
 /poteto-mode babysit this pr. get it green.
 ```
 
-Babysit watches the PR, with a bundled watcher on GitHub or the Origin CLI when it's available, and takes blockers in order: conflicts, then review threads, then CI. It never rebases or force-pushes. A conflict or a stale base comes back to you with the branch that needs the rebase. The comment triage is skeptical, because humans and bots file real catches and noise in the same list. A real finding gets a fix, and noise gets dismissed with the disproof posted on the thread. When all you want is status, ask smaller and Babysit answers without starting the loop:
+Babysit checks conflicts, review threads and CI, in that order. It reports a conflict or stale base and stops. It verifies review comments against the code and works only within the permissions you gave it. For a read-only check:
 
 ```text
 /poteto-mode check on pr 123. anything outstanding?
@@ -117,14 +117,14 @@ Babysit watches the PR, with a bundled watcher on GitHub or the Origin CLI when 
 
 Babysit stops at merge-ready. It never merges, even with everything green, because merging is a different decision.
 
-## Land the stack with Shipping
+## Review a stack with Shipping
 
-Green is not the same as safe. When you're ready to land, say so:
+When you're ready to review:
 
 ```text
-/poteto-mode land the stack.
+/poteto-mode check the stack for shipping. Show the first blocker and what each PR verifies.
 ```
 
-The [Shipping playbook](../../skills/poteto-mode/playbooks/shipping.md) verifies each PR independently before it arms anything. One fresh agent per PR proves the behavior live, and the agent that judges a change is never the one that wrote it. Then Shipping lands only the contiguous verified run from the bottom, one PR at a time through GitHub by default or Origin when its CLI is available, and reports the first PR that breaks the chain. A verified PR sitting above an unverified one waits, because merging it would pull the gap in underneath.
+The [Shipping playbook](../../skills/poteto-mode/playbooks/shipping.md) reports evidence for each current head, the actual target branch and the first unresolved dependency. You merge. For a stack, start at the bottom, preserve the reviewed commits and check that the next PR targets the intended branch before merging it.
 
 Next: [Run work while you sleep](./07-overnight.md).
