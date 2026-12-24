@@ -16,6 +16,18 @@ bin/pstack status --remote
 
 Use `/poteto-mode` in OpenCode or select the `poteto-mode` skill. `/setup-pstack` configures optional [model overrides](config/models.example.md). Check agent discovery with `opencode debug agents` and `agy agents`.
 
+### Decide who builds what
+
+You can reserve any part of a task. For example:
+
+```text
+/poteto-mode reproduce this timeout and write the regression test. I'll implement the fix.
+/poteto-mode review my diff for duplicate requests. Leave the files alone.
+/poteto-mode implement the change, verify it and open one PR. I'll merge it.
+```
+
+The default is one implementation agent. Ask for parallel research or a separate review when useful. Each [PR](skills/poteto-mode/playbooks/opening-a-pr.md) should have one outcome and a sequence of independently passing commits. A regression test runs against the broken behavior first and travels with its fix. [Shipping](skills/poteto-mode/playbooks/shipping.md) reports readiness and leaves merging to you. These are agent instructions; repository permissions and branch protection are separate.
+
 ### Reading while building
 
 The shared rules ask the primary agent to offer [contextual reading](skills/contextual-reading/SKILL.md) during an engineering decision. It can surface a concept, the open choice, a verified link and a starting section without a command. Routine edits stay quiet. Say “I know this” or “skip reading for this task” to steer the session. There is no persistent knowledge profile.
