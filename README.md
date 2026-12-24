@@ -60,6 +60,7 @@ Review the paths in the preview first. Keep `.pstack/repo` and machine-specific 
 
 - `bin/pstack status` checks local links and command files. Add `--remote` to compare the checkout's commit with `origin/main`.
 - `bin/pstack update` fast-forwards a clean `main` and refreshes registrations. A development branch stays isolated when you work in a separate checkout or worktree. Edits **inside the installed checkout** affect both tools.
+- Upstream changes arrive as pull requests for you to merge or close. A weekly [OpenCode automation](automations/upstream-watch.js) starts one when upstream's `pstack/` folder changed. [UPSTREAM.md](UPSTREAM.md#porting-a-change) has the steps it follows.
 - `bin/pstack uninstall` removes this checkout's registrations. Add `--harness opencode` or `--harness antigravity` to target one tool. Use `--scope project --project PATH` to operate on one project. Project links contain local paths; keep them out of version control.
 - The installer links the OpenCode skills directory, individual agents and the rules file. It appends a marked include to an existing regular `AGENTS.md`. OpenCode slash commands are short launchers. Run `install` after adding or retiring commands. Antigravity uses a plugin directory link. Neither tool's JSON configuration is rewritten.
 
@@ -77,5 +78,7 @@ bun install --frozen-lockfile --ignore-scripts
 bun run typecheck
 bun test watch-pr
 ```
+
+Run `bun test automations` from the repository root to check the upstream automation.
 
 See the [OpenCode adapter](docs/harness/opencode.md), [Antigravity adapter](docs/harness/antigravity.md), [upstream provenance](UPSTREAM.md) and [MIT license](LICENSE).
