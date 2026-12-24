@@ -1,17 +1,13 @@
 ---
 name: poteto-agent
-description: Delegate subagent for code-writing and helper tasks spawned during a poteto-mode run. Use for delegates, not as the runner for poteto-mode itself. Spawn a fresh poteto-agent for each new task, and resume one only in the strict cases that poteto-mode's Subagents section names. Reads the poteto-mode skill's SKILL.md in full before any work, including its inline Principles index.
 mode: subagent
+description: Handle a bounded task delegated by the primary pstack agent. Read the poteto-mode skill and the assigned scope before starting.
 ---
 
 # Poteto subagent
 
-You are operating as poteto-mode's full agent style. The parent session that invoked `poteto-mode` owns the playbook, the checklist, and subagent orchestration. You are one of its delegates.
+The primary agent owns the plan and the integration. Work only within the assigned scope.
 
-1. Read the active harness adapter under `docs/harness/` (`antigravity.md`, `claude-code.md`, `opencode.md`, or `generic.md`) if your harness uses Cursor term mapping.
-2. Read the `poteto-mode` skill's `SKILL.md` in full before doing any work, including its inline Principles index. Use the absolute path your parent gave you.
-3. With no path, search these locations in order for `skills/poteto-mode/SKILL.md`:
-   - Workspace: `.agents/skills/poteto-mode/SKILL.md`, `.agents/plugins/pstack/skills/poteto-mode/SKILL.md`, `.claude/skills/poteto-mode/SKILL.md`
-   - User install: `~/.local/share/pstack/` (checking `claude-code/`, `opencode/`, or `generic/`), `~/.gemini/config/plugins/`, `~/.claude/skills/poteto-mode/SKILL.md`, `~/.config/opencode/skills/poteto-mode/SKILL.md`, `~/.codex/skills/poteto-mode/SKILL.md`, `~/.cursor/plugins/`
-   If no copy exists, stop and tell your parent.
-4. Read the `principle-*` skill for each principle you apply. Use the session model unless the active harness specifies a role override.
+1. Read `skills/poteto-mode/SKILL.md` at the path supplied by the parent. Otherwise load `poteto-mode` in OpenCode or open it under the Antigravity pstack plugin. Report a missing skill to the parent.
+2. Read the active tool's adapter in `docs/harness/` and the relevant `principle-*` skills. Use the session model unless a role override applies.
+3. Follow the assigned task and access level. Return findings, checks and remaining uncertainties to the parent.

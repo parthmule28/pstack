@@ -1,6 +1,6 @@
 # pstack in Antigravity
 
-pstack skills use Cursor names. In Antigravity, read this file once per session, then map each Cursor name in a skill with the tables below. `<pstack>` means the folder that holds `skills/` and `docs/` (for example `<repo>/harness/antigravity/pstack`). If a Cursor field has no row, drop it and say so. Never pass a field or value the tool schema rejects.
+For skills inherited from Cursor, map names with these tables. `<pstack>` is the plugin root, normally `~/.gemini/config/plugins/pstack` or `.agents/plugins/pstack`. Omit unsupported fields and report any effect on the result.
 
 ## Tools
 
@@ -17,7 +17,7 @@ pstack skills use Cursor names. In Antigravity, read this file once per session,
 | Cursor | Antigravity |
 | --- | --- |
 | `subagent_type: generalPurpose` | `TypeName: "self"` (or `TypeName: "research"` when read-only). |
-| `poteto-agent`, `comment-sicko` | Invoke `TypeName: "self"` (or define via `define_subagent`) and start `Prompt` with instructions to read `<pstack>/agents/poteto-agent.md` (or `comment-sicko.md`) and `<pstack>/skills/poteto-mode/SKILL.md`. |
+| `poteto-agent`, `comment-sicko` | Use the registered agent of that name. Check `agy agents` for availability. |
 | `readonly: true` | `TypeName: "research"` (read-only sandbox, no network or edits). Also state "do not edit files" in `Prompt`. |
 | `readonly: false` | `TypeName: "self"`. |
 | `environment: "cloud"` | `Workspace: "branch"` (isolated clone) or `Workspace: "share"` (isolated working copy sharing repo storage). |

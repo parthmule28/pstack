@@ -1,97 +1,32 @@
 # pstack
 
-A **model- and harness-agnostic** workflow framework for **multi-developer team coordination** based on **pstack** (originally created by [Lauren Tan (`@poteto`)](https://x.com/poteto) at [Cursor](https://github.com/cursor/plugins/tree/main/pstack)).
+Personal engineering workflows for **OpenCode and Antigravity**, based on [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/main/pstack). Both tools load `skills/`, `agents/` and `rules/AGENTS.md` from the same checkout.
 
-> *"if you want to go fast, go deep first. pstack helps you write less, but higher quality code — rigorous agent workflows you can parallelize with confidence."*
+## Install
 
-This repository (`parthmule28/pstack`) is a standalone fork seeded from `cursor/plugins/pstack` (`v0.15.51`) with **no automatic syncing against upstream** (see [UPSTREAM.md](./UPSTREAM.md)). It packages pstack for **Antigravity**, **Claude Code**, **Codex CLI**, **OpenCode**, and **Gemini CLI**, alongside playbooks and templates for collaborating with **Linear and GitHub pull requests**.
+Use Python 3.10+ and a dedicated checkout of this fork for everyday work:
 
----
-
-## Quickstart
-
-Clone once and link your local clone into your detected agent harnesses:
-
-```bash
-git clone https://github.com/parthmule28/pstack.git
-cd pstack
-./bin/pstack install --harness all --scope user
+```sh
+git clone https://github.com/parthmule28/pstack.git ~/.local/share/pstack/repo
+cd ~/.local/share/pstack/repo
+bin/pstack install --dry-run
+bin/pstack install
+bin/pstack status --remote
 ```
 
-Or target a specific harness:
+Use `/poteto-mode` in OpenCode or select the `poteto-mode` skill. `/setup-pstack` configures optional [model overrides](config/models.example.md). Check agent discovery with `opencode debug agents` and `agy agents`.
 
-```bash
-./bin/pstack install --harness antigravity --scope user
-./bin/pstack install --harness claude-code --scope user
-./bin/pstack install --harness opencode --scope user     # skills, custom subagents, slash commands, AGENTS.md
-./bin/pstack install --harness codex --scope user
-./bin/pstack install --harness gemini --scope user
-```
+### Migrating from generated bundles
 
-You can also install per-project (`.agents/` or `.claude/`):
+In the checkout that owns the old links, **before updating**, check `bin/pstack status`, then run the old `bin/pstack uninstall --harness all` to remove its registered installs. This also removes the old Claude Code skill links that OpenCode discovers automatically. Preserve any project paths you want to reinstall. Fast-forward the checkout to the new version, then run `bin/pstack install`. Existing model choices stay in place.
 
-```bash
-./bin/pstack install --harness antigravity --scope project --project /path/to/repo
-```
+## Updates and development
 
----
+- `bin/pstack status` checks local links and command files. Add `--remote` to compare the checkout's commit with `origin/main`.
+- `bin/pstack update` fast-forwards a clean `main` and refreshes registrations. A development branch stays isolated when you work in a separate checkout or worktree. Edits **inside the installed checkout** affect both tools.
+- `bin/pstack uninstall` removes this checkout's registrations. Add `--harness opencode` or `--harness antigravity` to target one tool. Use `--scope project --project PATH` to operate on one project. Project links contain local paths; keep them out of version control.
+- The installer links the OpenCode skills directory, individual agents and the rules file. It appends a marked include to an existing regular `AGENTS.md`. OpenCode slash commands are short launchers. Run `install` after adding or retiring commands. Antigravity uses a plugin directory link. Neither tool's JSON configuration is rewritten.
 
-## Pulling Team Updates
+Run `python3 -m unittest discover -s tests -v` in a development checkout. The tests use temporary homes. Discovery tests run when the corresponding CLI is installed.
 
-`bin/pstack install` points your harnesses at the generated `harness/` trees inside your local clone (via `plugins.json` or symlinks). When you or your teammates push workflow changes to `parthmule28/pstack`, pull and refresh your local links with:
-
-```bash
-./bin/pstack update          # git pull --ff-only from this repo + rebuild harness/ + refresh symlinks
-./bin/pstack status          # inspect repo commit, harness build health, and linked targets
-```
-
----
-
-## Model Configuration
-
-Run `/setup-pstack` in your harness, or copy [config/models.example.md](./config/models.example.md) to your harness's config path:
-
-- **Antigravity**: `~/.gemini/config/pstack-models.md`
-- **Claude Code**: `~/.claude/rules/pstack-models.md`
-- **Codex / OpenCode / Gemini CLI**: `~/.config/pstack/models.md`
-
-Setting a role to `inherit-parent` runs it on your active session model, keeping every skill portable across providers.
-
----
-
-## Two-developer workflow
-
-See [docs/TEAM_WORKFLOW.md](./docs/TEAM_WORKFLOW.md) for the full two-developer setup.
-
-Scaffold a shared project repository in one command:
-
-```bash
-./bin/pstack init-project /path/to/your-project --repo owner/project --teammate friend-handle
-```
-
-Connect [Linear MCP](https://linear.app/docs/mcp) and set `linearProject` in `.pstack/team.json`. Use the [team-workflow skill](./skills/team-workflow/SKILL.md) or the [Team board PR playbook](./skills/poteto-mode/playbooks/team-board-pr.md) to check active Linear issues and open GitHub PRs, claim one task, then ship a linked PR with test results, teammate approval, and green CI.
-
----
-
-## Architecture
-
-- `skills/` — 61 modular pstack skills (including `poteto-mode`, `setup-pstack`, `team-workflow`, `arena`, `interrogate`, `swarm`, `tdd`, `unslop`, `no-comments`, and `principle-*`)
-- `agents/` — `poteto-agent` and `comment-sicko` delegate definitions
-- `docs/harness/` — Translation adapters for [Antigravity](./docs/harness/antigravity.md), [Claude Code](./docs/harness/claude-code.md), [OpenCode](./docs/harness/opencode.md), and [Generic / Codex / Gemini CLI](./docs/harness/generic.md)
-- `scripts/build_harnesses.py` — Zero-dependency Python builder & validator for `harness/`
-- `bin/pstack` — Zero-dependency symlink-based harness installer, team updater, and project scaffolder
-- `templates/project/` — Multi-dev `AGENTS.md`, `.pstack/team.json`, PR template, and issue form
-
-After editing any skill, agent, or adapter:
-
-```bash
-python3 scripts/build_harnesses.py
-python3 scripts/build_harnesses.py --check
-python3 -m unittest discover -s tests -v
-```
-
----
-
-## License & Attribution
-
-MIT License — see [LICENSE](./LICENSE) and [UPSTREAM.md](./UPSTREAM.md).
+See the [OpenCode adapter](docs/harness/opencode.md), [Antigravity adapter](docs/harness/antigravity.md), [upstream provenance](UPSTREAM.md) and [MIT license](LICENSE).

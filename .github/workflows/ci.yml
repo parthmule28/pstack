@@ -13,7 +13,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check generated harness trees
-        run: python3 scripts/build_harnesses.py --check
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
