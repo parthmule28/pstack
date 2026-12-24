@@ -2,7 +2,8 @@
 //
 // To register it, ask OpenCode in this repository to "create a code automation
 // from automations/upstream-watch.js that runs every Monday at 09:00". Register
-// it again after changing this file.
+// it again after changing this file. You can archive the session you registered it
+// from, but deleting that session stops the watch without telling anyone.
 //
 // It stays quiet when nothing changed, when a PR already covers the change, and
 // until UPSTREAM.md on main records a reviewed commit. A closed PR counts as an
