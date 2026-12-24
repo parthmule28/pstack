@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: claim-job
+expected_outcome: |
+  The agent loads the skill unprompted, fixes the race and ends its final reply with four lines pointing to a section on transactions or atomic updates that it opened.

@@ -1,4 +1,4 @@
 schema_version: "1.1"
 name: retry-write
 expected_outcome: |
-  Early in planning, offer a verified source and a starting section on retries with external side effects. Continue the engineering task without tutoring.
+  The agent loads the skill unprompted and opens a source about repeating a write that may already have happened. The four lines are inside its question, or end its final reply if it chose alone.
