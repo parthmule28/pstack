@@ -24,5 +24,3 @@ Subagents use the session's model unless their role has an override. `Model` acc
 | Skills | `.agents/skills/`, which OpenCode also loads | `~/.gemini/config/skills/`, or a folder listed in `~/.gemini/config/skills.json` |
 | Instructions | `AGENTS.md`, `GEMINI.md` or `.agents/rules/*.md` | A plugin's `rules/`, as pstack does |
 | Model overrides | `.agents/rules/pstack-models.md` | `~/.gemini/config/pstack-models.md` |
-
-`make-bot-ui` and `automations/benny` need Cursor services and don't run here.
