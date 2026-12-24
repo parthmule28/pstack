@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Find recent OpenCode and Antigravity sessions that used a directory. Read-only.
+
+Prints "PATH<TAB>DATE SESSION" for the newest session that used each path. Fails
+when either tool's sessions cannot be read, so no output never means "unused"
+unless the exit status is 0.
+"""
+
+import argparse
+from datetime import date
+from heapq import merge
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sqlite3
+import subprocess
+import time
+from urllib.parse import quote, unquote, urlsplit
+
+
+# Both readers yield (updated, session, directories, tool inputs), newest first.
+# Tool output is left out: printing `git worktree list` is not using a worktree.
+
+def opencode_sessions(since):
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "opencode"
+    if not shutil.which("opencode") and not data.exists():
+        return
+
+    def call(*args):
+        return json.loads(subprocess.check_output(["opencode", *args], text=True))
+
+    query = "limit=100"
+    while query:
+        page = call("api", "get", f"/api/session?{query}")
+        for row in page["data"]:
+            updated = row["time"]["updated"] / 1000
+            if updated < since:
+                return
+            yield updated, f"opencode:{row['id']}", [row["location"]["directory"]], [
+                part["state"]["input"]
+                for message in call("session", "export", row["id"])["messages"]
+                if message["type"] == "assistant"
+                for part in message["content"] if part["type"] == "tool"
+            ]
+        cursor = page["cursor"].get("next")
+        query = cursor and f"limit=100&cursor={quote(cursor)}"
+
+
+def antigravity_sessions(since):
+    logs = (Path.home() / ".gemini").glob("*/brain/*/.system_generated/logs/transcript_full.jsonl")
+    for updated, log in sorted(((log.stat().st_mtime, log) for log in logs), reverse=True):
+        if updated < since:
+            return
+        session = log.parents[2]
+        summaries = session.parents[1] / "conversation_summaries.db"
+        db = sqlite3.connect(f"{summaries.as_uri()}?mode=ro", uri=True)
+        row = db.execute(
+            "select workspace_uris from conversation_summaries where conversation_id = ?",
+            (session.name,)).fetchone()
+        db.close()
+        yield updated, f"antigravity:{session.name}", [
+            unquote(urlsplit(uri).path) for uri in json.loads(row[0] if row else "[]")
+        ], [
+            call["args"]
+            for line in log.read_text().splitlines()
+            for call in json.loads(line).get("tool_calls") or []
+        ]
+
+
+def text(value):
+    if isinstance(value, dict):
+        value = list(value.values())
+    return "\n".join(map(text, value)) if isinstance(value, list) else str(value)
+
+
+def used(path, directories, inputs):
+    names = [path, path.replace(str(Path.home()), "~", 1)]
+    names += [os.path.relpath(path, directory) for directory in directories]
+    # Whole names only: /work/app is neither /work/app-2 nor /work/app.old.
+    names = "|".join(map(re.escape, names))
+    return re.search(rf"(?<![\w-])({names})(?![\w-]|\.\w)", text([directories, inputs]))
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--days", type=int, default=4, help="how far back to look (default 4)")
+    parser.add_argument("paths", nargs="+", metavar="PATH", help="absolute directory")
+    args = parser.parse_args()
+    since = time.time() - args.days * 86400
+    remaining = list(args.paths)
+    for updated, session, directories, inputs in merge(
+            opencode_sessions(since), antigravity_sessions(since), key=lambda row: row[0], reverse=True):
+        for path in [path for path in remaining if used(path, directories, inputs)]:
+            print(path, f"{date.fromtimestamp(updated)} {session}", sep="\t")
+            remaining.remove(path)
+        if not remaining:
+            break
+
+
+if __name__ == "__main__":
+    main()
